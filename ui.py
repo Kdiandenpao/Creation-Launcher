@@ -1875,6 +1875,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.mp_list.pack(fill="both", expand=True)
         self._mp_rows = []
         self._mp_busy = False
+        # 确保队列消费循环已启动（否则整合包商店只显示"加载中"）
+        self._ensure_mod_drain()
         # 首次进入自动加载热门整合包
         self.after(400, lambda: self._mp_store(category="全部", query=""))
 
@@ -1959,8 +1961,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             return
         for w in self.mp_list.winfo_children():
             w.destroy()
-        if not hasattr(self, "mod_q"):
-            self.mod_q = queue.Queue()
+        self._ensure_mod_drain()
 
         def work():
             try:
@@ -3858,8 +3859,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                               corner_radius=12)
         self.ms_list.pack(fill="both", expand=True)
 
-        self.mod_q = queue.Queue()
-        self.after(140, self._drain_mod)
+        self._ensure_mod_drain()
         self._refresh_mod_targets()
 
     # ---------- 在线模组逻辑 ----------
@@ -4174,6 +4174,14 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 list(ex.map(one, range(limit)))
             self.mod_q.put(("trans_done", len(rows)))
         threading.Thread(target=work, daemon=True).start()
+
+    def _ensure_mod_drain(self):
+        """确保 mod_q 与 drain 循环已启动（模组页/整合包页共用）"""
+        if getattr(self, "mod_q", None) is None or not hasattr(self, "mod_q"):
+            self.mod_q = queue.Queue()
+        if not getattr(self, "_mod_drain_on", False):
+            self._mod_drain_on = True
+            self.after(140, self._drain_mod)
 
     def _drain_mod(self):
         try:
