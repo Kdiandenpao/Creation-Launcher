@@ -1944,6 +1944,42 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       font=("Microsoft YaHei", 10),
                       command=self._tc_stop).pack(side="left", padx=8)
 
+        # ---- 红石联机（模组）----
+        rsl_card = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
+        rsl_card.pack(fill="x", padx=8, pady=(4, 8))
+        rsl_head = ctk.CTkFrame(rsl_card, fg_color="transparent")
+        rsl_head.pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(rsl_head, text="红石联机（模组）", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color=TEXT_STRONG).pack(side="left")
+        ctk.CTkLabel(rsl_head, text="游戏内 /rs 开隧道 · 直连", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color="#3FB950").pack(side="left", padx=8)
+
+        ctk.CTkLabel(rsl_card, anchor="w", justify="left", wraplength=780,
+                     text="装在游戏里用：装好后进游戏 → ESC →「对局域网开放」→ 输入 /rs → "
+                          "把地址发给朋友。\n需要 Fabric 或 NeoForge 版本；没装加载器的话点「一键安装」会提示。",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+
+        self.rsl_status = ctk.CTkLabel(rsl_card, text="未安装", anchor="w",
+                                       font=("Microsoft YaHei", 11),
+                                       text_color=TEXT_SUB)
+        self.rsl_status.pack(fill="x", padx=16, pady=(0, 6))
+
+        rsl_row = ctk.CTkFrame(rsl_card, fg_color="transparent")
+        rsl_row.pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkButton(rsl_row, text="一键安装红石联机", width=150, height=30,
+                      corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=self._rsl_install).pack(side="left")
+        ctk.CTkButton(rsl_row, text="打开模组页面", width=120, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: self._open_url(
+                          "https://modrinth.com/mod/redstoneonline")
+                      ).pack(side="left", padx=8)
+
         # ---- 创建房间 ----
         card1 = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
         card1.pack(fill="x", padx=8, pady=(4, 8))
@@ -2162,6 +2198,89 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         except Exception:
             pass
         return (self.cfg.get("player") or "Player")[:16]
+
+    def _rsl_install(self):
+        """下载红石联机模组到当前版本的 mods 目录"""
+        import modsrc
+        try:
+            ver = getattr(self, "selected", "") or ""
+            if not ver:
+                messagebox.showinfo("先选版本", "请先在左侧选一个游戏版本。")
+                return
+            vdir = Path(core.MC_DIR) / "versions" / ver
+            try:
+                import loaders
+                info = loaders.detect_loader(vdir)
+                mc = info.get("mc") or ""
+                loader = (info.get("loader") or "").lower()
+            except Exception:
+                mc, loader = "", ""
+            if not loader or loader in ("vanilla", "原版", "optifine"):
+                messagebox.showwarning(
+                    "需要模组加载器",
+                    "红石联机是模组，需要 Fabric 或 NeoForge 版本。\n\n"
+                    "解决办法：\n"
+                    "1. 去「下载」页装一个 Fabric/NeoForge 版本\n"
+                    "2. 或者用上面的「陶瓦联机」（不需要装模组）")
+                return
+
+            self.rsl_status.configure(text="正在查询可用文件…", text_color="#E0A800")
+            fs = modsrc.files("Modrinth", "1SHzl05S", mc, loader)
+            if not fs:
+                self.rsl_status.configure(
+                    text=f"你这个组合（{mc} / {loader}）暂时没有官方文件", text_color="#E0A800")
+                messagebox.showinfo(
+                    "没有对应版本",
+                    f"红石联机目前没有 {mc} + {loader} 的文件。\n\n"
+                    "可以去模组页面看看作者最新支持范围，\n"
+                    "或者先用「陶瓦联机」。")
+                return
+            f = fs[0]
+            url = f.get("url") or ""
+            name = f.get("name") or "redstoneonline.jar"
+            if not url:
+                raise RuntimeError("拿不到下载地址")
+
+            mods = vdir / "mods"
+            mods.mkdir(parents=True, exist_ok=True)
+            dst = mods / name
+            self._log(f"开始下载红石联机：{name}")
+            self.rsl_status.configure(text="下载中…", text_color="#E0A800")
+
+            def work():
+                try:
+                    import urllib.request
+                    req = urllib.request.Request(url, headers={"User-Agent": "CL-Launcher"})
+                    with urllib.request.urlopen(req, timeout=60) as r, open(dst, "wb") as fp:
+                        total = int(r.headers.get("Content-Length") or 0)
+                        done = 0
+                        while True:
+                            chunk = r.read(262144)
+                            if not chunk:
+                                break
+                            fp.write(chunk)
+                            done += len(chunk)
+                            if total:
+                                pct = int(done * 100 / total)
+                                self._ui(lambda p=pct: self.rsl_status.configure(
+                                    text=f"下载中… {p}%", text_color="#E0A800"))
+                    self._ui(lambda: self.rsl_status.configure(
+                        text=f"✅ 已安装：{name}", text_color="#3FB950"))
+                    self._log(f"红石联机已安装到 {dst}")
+                    self._ui(lambda: messagebox.showinfo(
+                        "安装完成",
+                        f"红石联机已装到：\n{dst}\n\n"
+                        "用法：\n"
+                        "1. 启动游戏，进入世界\n"
+                        "2. 按 ESC →「对局域网开放」\n"
+                        "3. 聊天框输入 /rs\n"
+                        "4. 把生成的地址发给朋友加入"))
+                except Exception as e:
+                    self._ui(lambda: self.rsl_status.configure(
+                        text=f"❌ 下载失败：{e}", text_color=DANGER))
+            threading.Thread(target=work, daemon=True).start()
+        except Exception as e:
+            messagebox.showerror("安装失败", str(e))
 
     def _tc_create(self):
         tc = self._tc_ensure()
