@@ -1563,6 +1563,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
     def _show_pack_results(self, kind, res):
         box = self._pack_online.get(kind)
+        if box:
+            self._stop_list_loading(box["list"])
+            self._set_global_progress(frac=1.0, text="加载完成")
         if not box:
             return
         emoji = {"资源包": "🎨", "光影包": "✨", "数据包": "📦"}.get(kind, "📦")
@@ -1892,6 +1895,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _show_plugin_results(self, res):
+        self._stop_list_loading(self.pl_list)
+        self._set_global_progress(frac=1.0, text="加载完成")
         rows = self._dl_render(self.pl_list, res,
                                install_cb=self._plugin_install,
                                install_text="装到服务器", emoji="🔌",
