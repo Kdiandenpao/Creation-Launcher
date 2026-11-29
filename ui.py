@@ -5137,6 +5137,34 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
 
+        # ---- 关于 / 支持作者 ----
+        about_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
+        about_box.pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkLabel(about_box, text="关于", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(about_box, anchor="w",
+                     text=f"CL 创造启动器 · {APP_VERSION}　免费开源（GPL-3.0）",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+        ab_row = ctk.CTkFrame(about_box, fg_color="transparent")
+        ab_row.pack(fill="x", padx=16, pady=(0, 6))
+        ctk.CTkButton(ab_row, text="❤️ 支持作者（爱发电）", width=170, height=30,
+                      corner_radius=8, fg_color="#FF6B9D", hover_color="#FF4D8D",
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=lambda: self._open_url("https://ifdian.net/a/Rs-Saler")
+                      ).pack(side="left")
+        ctk.CTkButton(ab_row, text="开源仓库", width=110, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 11),
+                      command=lambda: self._open_url(
+                          "https://github.com/Kdiandenpao/Creation-Launcher")
+                      ).pack(side="left", padx=8)
+        ctk.CTkLabel(about_box, anchor="w",
+                     text="觉得好用可以赞助一杯饮料；赞助不解锁功能，软件永远免费",
+                     font=("Microsoft YaHei", 9),
+                     text_color=TEXT_FAINT).pack(fill="x", padx=16, pady=(0, 10))
+
         # ---- 网络代理 ----
         px_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
         px_box.pack(fill="x", padx=20, pady=(0, 8))

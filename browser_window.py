@@ -62,7 +62,7 @@ DEFAULT_HOME = """<!DOCTYPE html>
     <a href="https://www.bing.com">必应搜索</a>
     <a href="https://www.baidu.com">百度搜索</a>
     <a href="https://www.mcmod.cn">MC 百科</a>
-    <a href="https://afdian.com">爱发电</a>
+    <a href="https://ifdian.net/a/Rs-Saler">支持作者·爱发电</a>
   </div>
   <div class="hint">后退/前进：右上角悬浮按钮，或 Alt+← / Alt+→</div>
 </body></html>"""
