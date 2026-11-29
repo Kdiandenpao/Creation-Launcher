@@ -1360,7 +1360,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     LOADER_CN = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge",
-                 "quilt": "Quilt", "liteloader": "LiteLoader", "rift": "Rift"}
+                 "quilt": "Quilt", "liteloader": "LiteLoader", "rift": "Rift",
+                 "paper": "Paper", "spigot": "Spigot", "bukkit": "Bukkit",
+                 "purpur": "Purpur", "folia": "Folia", "velocity": "Velocity",
+                 "waterfall": "Waterfall", "bungeecord": "BungeeCord"}
 
     @staticmethod
     def _ver_key(v):
@@ -1842,6 +1845,15 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self._pl_rows = [(it, il) for (_t, _d, it, il) in rows]
 
     def _plugin_install(self, item):
+        """插件安装：打开与模组相同的版本选择窗（版本 + 平台 + 前置）"""
+        target = self.pl_target.get()
+        if not target.startswith("服务器 "):
+            self.pl_status.configure(text="❌ 没有可用的服务器，先在开服页创建一个",
+                                     text_color=DANGER)
+            return
+        self._mod_pick_dialog(item, kind="plugin")
+
+    def _plugin_install_legacy(self, item):
         target = self.pl_target.get()
         if not target.startswith("服务器 "):
             self.pl_status.configure(text="❌ 没有可用的服务器，先在开服页创建一个",
@@ -4061,11 +4073,21 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             return self._mod_install_quick(item)
         self._mod_pick_dialog(item)
 
-    def _mod_pick_dialog(self, item):
-        dest, label = self._resolve_target_dir()
-        if not dest:
-            self.ms_status.configure(text="先选「下载到」的目标", text_color=DANGER)
-            return
+    def _mod_pick_dialog(self, item, kind="mod"):
+        if kind == "plugin":
+            target = self.pl_target.get()
+            if not target.startswith("服务器 "):
+                self.pl_status.configure(text="❌ 没有可用的服务器，先在开服页创建",
+                                         text_color=DANGER)
+                return
+            srv_name = target[len("服务器 "):]
+            dest = srv.SERVER_DIR / srv_name / "plugins"
+            label = f"服务器 {srv_name}/plugins"
+        else:
+            dest, label = self._resolve_target_dir()
+            if not dest:
+                self.ms_status.configure(text="先选「下载到」的目标", text_color=DANGER)
+                return
 
         win = ctk.CTkToplevel(self)
         win.title(f"安装模组 · {item['title']}")
@@ -4195,7 +4217,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               fg_color=ACCENT, hover_color=ACCENT_HOVER,
                               font=("Microsoft YaHei", 11, "bold"),
                               command=lambda vv=v: self._mod_install_ver(
-                                  item, vv, dest, label, win)
+                                  item, vv, dest, label, win, kind=kind)
                               ).pack(side="right", padx=10)
 
         def on_mc(choice):
@@ -4268,9 +4290,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         import threading as _th
         _th.Thread(target=load, daemon=True).start()
 
-    def _mod_install_ver(self, item, v, dest, label, win=None):
+    def _mod_install_ver(self, item, v, dest, label, win=None, kind="mod"):
 
         """安装指定版本：先检查前置是否已拥有，只补缺失的"""
+        status_kind = "pl_status" if kind == "plugin" else "mstatus"
         f = {"name": v["name"], "url": v["url"]}
         dep_ids = list(v.get("deps") or [])
         mc = v["mc"][0] if v["mc"] else ""
@@ -4312,7 +4335,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     jars = []
                 missing = [pid for pid in dep_ids if not match_owned(info, pid, jars)]
                 if not missing:
-                    self.mod_q.put(("mstatus",
+                    self.mod_q.put((status_kind,
                                     "前置都已拥有，直接安装本体…", "#3FB950"))
                     self._download_mod_file(item, f, dest, label)
                     finish()
@@ -4325,7 +4348,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.mod_q.put(("mod_deps", item, f, deps, names, dest, label, mc, loader))
                 finish()
             except Exception as e:
-                self.mod_q.put(("mstatus", f"❌ {e}", DANGER))
+                self.mod_q.put((status_kind, f"❌ {e}", DANGER))
         threading.Thread(target=work, daemon=True).start()
 
     def _mod_install_quick(self, item):
