@@ -3906,6 +3906,19 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         self._ensure_mod_drain()
         self._refresh_mod_targets()
+        # 进入下载页时把目标对齐到当前版本
+        try:
+            cv = getattr(self, "selected", "") or self.cfg.get("version", "")
+            if cv:
+                self._choose_version(cv) if False else None
+                want = f"游戏版本 {cv}"
+                vals = list(self.ms_target.cget("values") or [])
+                if want not in vals:
+                    vals.insert(0, want)
+                    self.ms_target.configure(values=vals)
+                self.ms_target.set(want)
+        except Exception:
+            pass
 
     # ---------- 在线模组逻辑 ----------
     def _cf_key(self):
@@ -3957,8 +3970,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             pass
         if not vals:
             vals = ["（没有可用的版本或服务器）"]
+        # 默认下载到「当前在左侧选中的版本」，不用手动挑
+        cur_ver = getattr(self, "selected", "") or self.cfg.get("version", "") or ""
+        want = f"游戏版本 {cur_ver}" if cur_ver else ""
         self.ms_target.configure(values=vals)
-        self.ms_target.set(vals[0])
+        self.ms_target.set(want if want in vals else vals[0])
         # 顺便刷新 MC 版本下拉
         mcs = []
         try:
@@ -7439,6 +7455,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
     def _choose_version(self, vid):
         self.chosen_mc = vid
+        # 同步「下载到」目标到当前选中的版本
+        try:
+            if hasattr(self, "ms_target"):
+                want = f"游戏版本 {vid}"
+                vals = list(self.ms_target.cget("values") or [])
+                if want not in vals:
+                    vals.insert(0, want)
+                    self.ms_target.configure(values=vals)
+                self.ms_target.set(want)
+        except Exception:
+            pass
         self.sel_ver_lbl.configure(text=vid)
         self.dl_status.configure(text=f"已选 {vid}，右侧选加载器后点开始下载", text_color=OK)
         self._on_loader_change(self.loader_var.get())
