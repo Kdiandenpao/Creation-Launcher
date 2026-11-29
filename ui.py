@@ -7382,9 +7382,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.vrows = {}
 
         # ---- 右：加载器 + 日志 ----
-        right = ctk.CTkFrame(body, fg_color=BG_CARD, corner_radius=12, width=380)
-        right.pack(side="left", fill="both", expand=True, padx=(6, 0))
-        right.pack_propagate(False)
+        # 右侧「下载设置」改为可滚动，避免被上方 Rust 卡片顶掉
+        right_outer = ctk.CTkFrame(body, fg_color=BG_CARD, corner_radius=12, width=380)
+        right_outer.pack(side="left", fill="both", expand=True, padx=(6, 0))
+        right_outer.pack_propagate(False)
+        right = ctk.CTkScrollableFrame(right_outer, fg_color="transparent")
+        right.pack(fill="both", expand=True, padx=2, pady=2)
 
         ctk.CTkLabel(right, text="加载器设置", anchor="w",
                      font=("Microsoft YaHei", 12, "bold"),
