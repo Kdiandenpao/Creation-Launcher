@@ -2080,16 +2080,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         rsl_card.pack(fill="x", padx=8, pady=(4, 8))
         rsl_head = ctk.CTkFrame(rsl_card, fg_color="transparent")
         rsl_head.pack(fill="x", padx=16, pady=(12, 2))
-        ctk.CTkLabel(rsl_head, text="红石联机 Mod（/rs）", anchor="w",
+        ctk.CTkLabel(rsl_head, text="红石联机", anchor="w",
                      font=("Microsoft YaHei", 14, "bold"),
                      text_color=TEXT_STRONG).pack(side="left")
-        ctk.CTkLabel(rsl_head, text="游戏内 /rs 开隧道 · 直连", anchor="w",
-                     font=("Microsoft YaHei", 10),
+        ctk.CTkLabel(rsl_head, text="作者 hongshi · 一键开连 · 无需配置",
+                     anchor="w", font=("Microsoft YaHei", 10),
                      text_color="#3FB950").pack(side="left", padx=8)
+        ctk.CTkButton(rsl_head, text="爱发电主页", width=96, height=24,
+                      corner_radius=6, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 9),
+                      command=lambda: self._open_url(
+                          "https://www.ifdian.net/a/RedstoneOnline")
+                      ).pack(side="right")
 
         ctk.CTkLabel(rsl_card, anchor="w", justify="left", wraplength=780,
-                     text="装在游戏里用：装好后进游戏 → ESC →「对局域网开放」→ 输入 /rs → "
-                          "把地址发给朋友。\n需要 Fabric 或 NeoForge 版本；没装加载器的话点「一键安装」会提示。",
+                     text="专为 Minecraft Java 版开发的联机模组：无需端口转发、无需公网 IP、"
+                          "正版离线都能连。\n用法：装好后进游戏 → ESC →「对局域网开放」→ 自动创建隧道 → "
+                          "复制地址发朋友。\n官方支持 1.20.1 ~ 1.21.11（Fabric / NeoForge）；"
+                          "目前 Modrinth 上只有 1.20.1 Fabric 可一键装。",
                      font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
 
