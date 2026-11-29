@@ -2,11 +2,12 @@
 
 ## ⬇️ 下载
 
-| 渠道 | 地址 |
-|---|---|
-| **网盘（推荐，国内快）** | https://wwbqh.lanzouc.com/iGuB94hrw5de **提取码：ex9d** |
-| 源码（GitHub） | https://github.com/Kdiandenpao/Creation-Launcher |
-| 源码备份 | 见 Releases 或网盘内 `CL-源码备份-*.zip` |
+| 渠道 | 地址 | 说明 |
+|---|---|---|
+| **123 云盘（推荐）** | https://1834946123.share.123pan.cn/123pan/1BxoTd-vKLCh?pwd=0tA2 | 提取码 `0tA2`，不限速 |
+| **蓝奏云（备用）** | https://wwbqh.lanzouc.com/iGuB94hrw5de | 提取码 `ex9d`，不限速 |
+| 源码（GitHub） | https://github.com/Kdiandenpao/Creation-Launcher | GPL-3.0 |
+| 源码备份 | 网盘内 `CL-源码备份-*.zip` | 可自行编译 |
 
 > 网盘内是完整包（安装包 + 说明 + 截图），下载后解压，双击「安装.bat」。
 > 系统要求：Windows 10/11 64 位。
