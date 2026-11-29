@@ -1359,6 +1359,42 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.mod_q.put(("pack_status", kind, f"❌ 搜索失败：{e}", DANGER))
         threading.Thread(target=work, daemon=True).start()
 
+    LOADER_CN = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge",
+                 "quilt": "Quilt", "liteloader": "LiteLoader", "rift": "Rift"}
+
+    @staticmethod
+    def _ver_key(v):
+        parts = []
+        for p in str(v).replace("-", ".").split("."):
+            parts.append(int(p) if p.isdigit() else 0)
+        return tuple(parts)
+
+    def _annotate_items(self, items, kinds=("mod", "modpack")):
+        """给结果补上「所需加载器」和「支持版本区间」"""
+        try:
+            ids = [it.get("id") for it in items if it.get("id")]
+            info = modsrc.projects_info(ids) if ids else {}
+        except Exception:
+            info = {}
+        for it in items:
+            d = info.get(it.get("id") or "") or {}
+            loaders = [self.LOADER_CN.get(x, x.title()) for x in (d.get("loaders") or [])]
+            vers = d.get("game_versions") or []
+            ver_txt = ""
+            if vers:
+                try:
+                    sv = sorted(vers, key=self._ver_key)
+                    ver_txt = sv[0] if sv[0] == sv[-1] else f"{sv[0]} ~ {sv[-1]}"
+                except Exception:
+                    ver_txt = vers[0]
+            bits = []
+            if loaders:
+                bits.append("/".join(loaders[:3]))
+            if ver_txt:
+                bits.append(f"MC {ver_txt}")
+            it["meta"] = " · ".join(bits)
+        return items
+
     def _dl_is_cards(self):
         return (self.cfg.get("dl_view") or "list") == "cards"
 
@@ -1414,6 +1450,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 ctk.CTkLabel(mid, text=f"{item.get('source','')} · {dl_txt}", anchor="w",
                              font=("Microsoft YaHei", 9),
                              text_color=TEXT_FAINT).pack(fill="x")
+                if item.get("meta"):
+                    ctk.CTkLabel(mid, text=item["meta"], anchor="w",
+                                 font=("Microsoft YaHei", 9),
+                                 text_color="#7C8AA5").pack(fill="x")
 
                 dlbl = ctk.CTkLabel(card, text=item.get("desc", ""), anchor="w",
                                     wraplength=440, justify="left",
@@ -1449,7 +1489,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                     font=("Microsoft YaHei", 10),
                                     text_color=TEXT_SUB)
                 dlbl.pack(fill="x")
-                ctk.CTkLabel(left, text=dl_txt, anchor="w",
+                meta_txt = dl_txt + (("  ·  " + item["meta"]) if item.get("meta") else "")
+                ctk.CTkLabel(left, text=meta_txt, anchor="w",
                              font=("Microsoft YaHei", 9),
                              text_color=TEXT_FAINT).pack(fill="x")
 
@@ -1970,6 +2011,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                     categories=[cat] if cat else None,
                                     index="downloads")
                 res.sort(key=lambda x: x.get("downloads", 0), reverse=True)
+                self._annotate_items(res)
                 self.mod_q.put(("mp_results", res))
             except Exception as e:
                 self.mod_q.put(("mp_status", f"❌ 加载失败：{e}", DANGER))
@@ -3978,6 +4020,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 if note:
                     for r in res:
                         r["note"] = note
+                self._annotate_items(res)
                 self.mod_q.put(("results", res))
             except Exception as e:
                 self.mod_q.put(("mstatus", f"❌ 搜索失败：{e}", DANGER))

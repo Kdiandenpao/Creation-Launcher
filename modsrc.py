@@ -224,3 +224,28 @@ def search_all(query: str, mc: str = "", loader: str = "", cf_key: str = "",
             best[key] = item
     merged = sorted(best.values(), key=lambda x: -x.get("downloads", 0))
     return merged[:limit * 2]
+
+
+def projects_info(ids):
+    """批量取项目信息（加载器 / 支持的游戏版本 / 下载量）：{id: {...}}"""
+    out = {}
+    ids = [i for i in (ids or []) if i]
+    for i in range(0, len(ids), 40):
+        chunk = ids[i:i + 40]
+        url = (MIRROR + "/modrinth/v2/projects?ids=" +
+               urllib.parse.quote(json.dumps(chunk)))
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "CL-Launcher/1.0"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+            for p in data or []:
+                pid = p.get("id")
+                if pid:
+                    out[pid] = {
+                        "loaders": p.get("loaders") or [],
+                        "game_versions": p.get("game_versions") or [],
+                        "downloads": p.get("downloads", 0),
+                    }
+        except Exception:
+            continue
+    return out
