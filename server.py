@@ -104,6 +104,10 @@ white-list=false
 
 
 def write_start_bat(sdir: Path, jar_name: str, memory_mb: int, java: Path):
+    try:
+        memory_mb = int(memory_mb)
+    except Exception:
+        memory_mb = 2048
     bat = f"""@echo off
 chcp 65001 >nul
 title CL 服务器
@@ -121,6 +125,10 @@ def prepare(mc: str, kind: str, name: str, port: int, players: int,
             online: bool, memory_mb: int, motd: str,
             log=print, progress=None, low_spec: bool = False) -> Path:
     _p = progress or (lambda d, t, s: None)
+    try:
+        memory_mb = int(memory_mb)
+    except Exception:
+        memory_mb = 2048
     SERVER_DIR.mkdir(parents=True, exist_ok=True)
     sdir = SERVER_DIR / name
     sdir.mkdir(parents=True, exist_ok=True)
@@ -308,7 +316,10 @@ class ServerProc:
 
     def __init__(self, sdir: Path, memory_mb: int = 2048):
         self.sdir = Path(sdir)
-        self.memory = memory_mb
+        try:
+            self.memory = int(memory_mb)
+        except Exception:
+            self.memory = 2048
         self.proc = None
         self.reader = None
         self.on_line = None
