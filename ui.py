@@ -651,6 +651,22 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         win.geometry("380x210")
         win.configure(fg_color=BG_MAIN)
         win.transient(self)
+        # 状态显示到对应页面的标签
+        try:
+            if kind in ("资源包", "光影包", "数据包"):
+                _box = self._pack_online.get(kind) or {}
+                _lbl = _box.get("status")
+            elif kind == "plugin":
+                _lbl = self.pl_status
+            else:
+                _lbl = self.ms_status
+            if _lbl is not None:
+                self._pick_status_cb = lambda txt, col, L=_lbl: self._ui(
+                    lambda: L.configure(text=txt, text_color=col))
+            else:
+                self._pick_status_cb = None
+        except Exception:
+            self._pick_status_cb = None
         win.grab_set()
 
         ctk.CTkLabel(win, text="需要管理员验证", anchor="w",
@@ -1363,7 +1379,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                  "quilt": "Quilt", "liteloader": "LiteLoader", "rift": "Rift",
                  "paper": "Paper", "spigot": "Spigot", "bukkit": "Bukkit",
                  "purpur": "Purpur", "folia": "Folia", "velocity": "Velocity",
-                 "waterfall": "Waterfall", "bungeecord": "BungeeCord"}
+                 "waterfall": "Waterfall", "bungeecord": "BungeeCord",
+                 "minecraft": "原版", "datapack": "数据包",
+                 "iris": "Iris", "optifine": "OptiFine", "canvas": "Canvas",
+                 "vanilla": "原版"}
 
     @staticmethod
     def _ver_key(v):
@@ -1522,6 +1541,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                         kind_hint=kind)
 
     def _pack_install(self, kind, item):
+        """资源包/光影包/数据包：同样弹出「版本 + 适用版本」选择窗"""
+        self._mod_pick_dialog(item, kind=kind)
+
+    def _pack_install_legacy(self, kind, item):
         box = self._pack_online.get(kind)
         dest = self._pack_dir(kind)
         if box:
@@ -4074,7 +4097,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self._mod_pick_dialog(item)
 
     def _mod_pick_dialog(self, item, kind="mod"):
-        if kind == "plugin":
+        pack_kinds = ("资源包", "光影包", "数据包")
+        if kind in pack_kinds:
+            dest = self._pack_dir(kind)
+            label = f"{kind}目录"
+        elif kind == "plugin":
             target = self.pl_target.get()
             if not target.startswith("服务器 "):
                 self.pl_status.configure(text="❌ 没有可用的服务器，先在开服页创建",
@@ -4294,6 +4321,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         """安装指定版本：先检查前置是否已拥有，只补缺失的"""
         status_kind = "pl_status" if kind == "plugin" else "mstatus"
+
+        def say(txt, col):
+            cb = getattr(self, "_pick_status_cb", None)
+            if cb:
+                try:
+                    cb(txt, col)
+                    return
+                except Exception:
+                    pass
+            self.mod_q.put((status_kind, txt, col))
         f = {"name": v["name"], "url": v["url"]}
         dep_ids = list(v.get("deps") or [])
         mc = v["mc"][0] if v["mc"] else ""
@@ -4335,8 +4372,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     jars = []
                 missing = [pid for pid in dep_ids if not match_owned(info, pid, jars)]
                 if not missing:
-                    self.mod_q.put((status_kind,
-                                    "前置都已拥有，直接安装本体…", "#3FB950"))
+                    say("前置都已拥有，直接安装本体…", "#3FB950")
                     self._download_mod_file(item, f, dest, label)
                     finish()
                     return
@@ -4348,7 +4384,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.mod_q.put(("mod_deps", item, f, deps, names, dest, label, mc, loader))
                 finish()
             except Exception as e:
-                self.mod_q.put((status_kind, f"❌ {e}", DANGER))
+                say(f"❌ {e}", DANGER)
         threading.Thread(target=work, daemon=True).start()
 
     def _mod_install_quick(self, item):
