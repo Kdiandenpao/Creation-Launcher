@@ -4040,6 +4040,222 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _mod_install(self, item):
+        """点击安装：打开 PCL 风格的版本/加载器选择窗"""
+        if item.get("source") != "Modrinth":
+            return self._mod_install_quick(item)
+        self._mod_pick_dialog(item)
+
+    def _mod_pick_dialog(self, item):
+        dest, label = self._resolve_target_dir()
+        if not dest:
+            self.ms_status.configure(text="先选「下载到」的目标", text_color=DANGER)
+            return
+
+        win = ctk.CTkToplevel(self)
+        win.title(f"安装模组 · {item['title']}")
+        win.geometry("820x600")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+
+        ctk.CTkLabel(win, text=item["title"], anchor="w",
+                     font=("Microsoft YaHei", 17, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=20, pady=(16, 2))
+        ctk.CTkLabel(win, text=(item.get("desc") or "")[:160], anchor="w",
+                     justify="left", wraplength=760,
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_SUB).pack(fill="x", padx=20)
+        ctk.CTkLabel(win, text=f"安装到：{label}", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color="#3FB950").pack(fill="x", padx=20, pady=(2, 8))
+
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(0, 6))
+        ctk.CTkLabel(row, text="游戏版本", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(side="left")
+        mc_box = ctk.CTkComboBox(row, values=["加载中…"], width=130, height=30,
+                                 font=("Microsoft YaHei", 10))
+        mc_box.pack(side="left", padx=(6, 14))
+        ctk.CTkLabel(row, text="加载器", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(side="left")
+        ld_seg = ctk.CTkSegmentedButton(row, values=["全部"], height=28,
+                                        font=("Microsoft YaHei", 10),
+                                        selected_color=ACCENT,
+                                        selected_hover_color=ACCENT_HOVER)
+        ld_seg.set("全部")
+        ld_seg.pack(side="left", padx=6, fill="x", expand=True)
+
+        dep_lbl = ctk.CTkLabel(win, text="", anchor="w", justify="left",
+                               wraplength=770, font=("Microsoft YaHei", 10),
+                               text_color="#E0A800")
+        dep_lbl.pack(fill="x", padx=20, pady=(0, 4))
+
+        box = ctk.CTkScrollableFrame(win, fg_color=BG_INPUT, corner_radius=10)
+        box.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+
+        state = {"vs": [], "names": {}, "mc": "", "ld": "全部", "rows": []}
+
+        def render(*_):
+            for w in box.winfo_children():
+                w.destroy()
+            mc = state["mc"]
+            ld = state["ld"]
+            rows = []
+            for v in state["vs"]:
+                if mc and mc not in v["mc"]:
+                    continue
+                ld_cn = [self.LOADER_CN.get(x, x.title()) for x in v["loaders"]]
+                if ld != "全部" and ld not in ld_cn:
+                    continue
+                rows.append(v)
+            if not rows:
+                ctk.CTkLabel(box, text="这个组合没有可用文件，换个版本或加载器试试",
+                             font=("Microsoft YaHei", 11),
+                             text_color="#E0A800").pack(pady=30)
+                dep_lbl.configure(text="")
+                return
+
+            deps_all = []
+            for v in rows[:40]:
+                for d in v["deps"]:
+                    if d not in deps_all:
+                        deps_all.append(d)
+            if deps_all:
+                nm = [state["names"].get(d, "未知前置") for d in deps_all[:5]]
+                dep_lbl.configure(text="该版本需要前置：" + "、".join(nm) +
+                                       "（安装时会提示一起装）")
+            else:
+                dep_lbl.configure(text="")
+
+            for v in rows[:60]:
+                r = ctk.CTkFrame(box, fg_color=BG_CARD, corner_radius=8,
+                                 border_width=1, border_color="#2A2F3D")
+                r.pack(fill="x", padx=4, pady=3)
+                left = ctk.CTkFrame(r, fg_color="transparent")
+                left.pack(side="left", fill="x", expand=True, padx=10, pady=6)
+                ctk.CTkLabel(left, text=v["version"] or v["name"], anchor="w",
+                             font=("Microsoft YaHei", 12, "bold"),
+                             text_color=TEXT_MAIN).pack(fill="x")
+                info_txt = " · ".join(["/".join(self.LOADER_CN.get(x, x.title())
+                                                for x in v["loaders"]),
+                                       "MC " + (v["mc"][0] if v["mc"] else "?"),
+                                       v["date"]])
+                ctk.CTkLabel(left, text=info_txt, anchor="w",
+                             font=("Microsoft YaHei", 9),
+                             text_color=TEXT_FAINT).pack(fill="x")
+                ctk.CTkButton(r, text="安装", width=76, height=30, corner_radius=8,
+                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 11, "bold"),
+                              command=lambda vv=v: self._mod_install_ver(
+                                  item, vv, dest, label, win)
+                              ).pack(side="right", padx=10)
+
+        def on_mc(choice):
+            state["mc"] = "" if choice in ("不限", "加载中…") else choice
+            render()
+
+        def on_ld(choice):
+            state["ld"] = choice
+            render()
+
+        mc_box.configure(command=on_mc)
+        ld_seg.configure(command=on_ld)
+
+        def load():
+            try:
+                vs = modsrc.versions(item["id"])
+            except Exception:
+                vs = []
+            dep_ids = []
+            for v in vs:
+                for d in v["deps"]:
+                    if d not in dep_ids:
+                        dep_ids.append(d)
+            names = {}
+            try:
+                if dep_ids:
+                    info = modsrc.projects_info(dep_ids[:40])
+                    for pid, dat in info.items():
+                        names[pid] = dat.get("title") if isinstance(dat, dict) else None
+                    # projects_info 不含 title，用 project_info 补
+                    for pid in dep_ids[:8]:
+                        if not names.get(pid):
+                            try:
+                                names[pid] = modsrc.project_info(pid)["title"]
+                            except Exception:
+                                names[pid] = "未知前置"
+            except Exception:
+                pass
+            state["vs"] = vs
+            state["names"] = names
+
+            def apply():
+                if not vs:
+                    ctk.CTkLabel(box, text="没取到版本列表（可能是网络问题）",
+                                 font=("Microsoft YaHei", 11),
+                                 text_color=DANGER).pack(pady=30)
+                    return
+                vers = []
+                for v in vs:
+                    for g in v["mc"]:
+                        if g not in vers:
+                            vers.append(g)
+                vers.sort(key=self._ver_key, reverse=True)
+                mc_box.configure(values=["不限"] + vers)
+                mc_box.set(vers[0] if vers else "不限")
+                state["mc"] = vers[0] if vers else ""
+                lds = []
+                for v in vs:
+                    for x in v["loaders"]:
+                        cn = self.LOADER_CN.get(x, x.title())
+                        if cn not in lds:
+                            lds.append(cn)
+                ld_seg.configure(values=["全部"] + lds)
+                ld_seg.set("全部")
+                state["ld"] = "全部"
+                render()
+
+            self._ui(apply)
+
+        import threading as _th
+        _th.Thread(target=load, daemon=True).start()
+
+    def _mod_install_ver(self, item, v, dest, label, win=None):
+        """安装指定版本（自动处理前置）"""
+        f = {"name": v["name"], "url": v["url"]}
+        deps = [{"project_id": d, "title": "前置"} for d in (v.get("deps") or [])]
+        mc = v["mc"][0] if v["mc"] else ""
+        loader = v["loaders"][0] if v["loaders"] else ""
+        if not deps:
+            threading.Thread(target=lambda: self._download_mod_file(item, f, dest, label),
+                             daemon=True).start()
+            if win is not None:
+                try:
+                    win.destroy()
+                except Exception:
+                    pass
+            return
+
+        def work():
+            try:
+                info = modsrc.projects_info([d["project_id"] for d in deps])
+                names = []
+                for d in deps:
+                    nm = (info.get(d["project_id"]) or {}).get("title") or "前置"
+                    if nm == "前置":
+                        try:
+                            nm = modsrc.project_info(d["project_id"])["title"]
+                        except Exception:
+                            nm = "未知前置"
+                    d["title"] = nm
+                    names.append(nm)
+                self.mod_q.put(("mod_deps", item, f, deps, names, dest, label, mc, loader))
+                if win is not None:
+                    self._ui(win.destroy)
+            except Exception as e:
+                self.mod_q.put(("mstatus", f"❌ {e}", DANGER))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _mod_install_quick(self, item):
         src = item["source"]
         mc = self.ms_mc.get().strip()
         loader = self.ms_loader.get()

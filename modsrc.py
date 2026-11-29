@@ -242,10 +242,50 @@ def projects_info(ids):
                 pid = p.get("id")
                 if pid:
                     out[pid] = {
+                        "title": p.get("title") or p.get("slug") or "",
                         "loaders": p.get("loaders") or [],
                         "game_versions": p.get("game_versions") or [],
                         "downloads": p.get("downloads", 0),
                     }
         except Exception:
             continue
+    return out
+
+
+def versions(project_id):
+    """取某个项目的全部版本（含加载器、游戏版本、文件、前置）"""
+    url = MIRROR + f"/modrinth/v2/project/{project_id}/version"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "CL-Launcher/1.0"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception:
+        return []
+    out = []
+    for v in raw or []:
+        files = v.get("files") or []
+        main = None
+        for f in files:
+            if f.get("primary"):
+                main = f
+                break
+        if main is None and files:
+            main = files[0]
+        if not main:
+            continue
+        deps = []
+        for d in (v.get("dependencies") or []):
+            if d.get("dependency_type") == "required" and d.get("project_id"):
+                deps.append(d["project_id"])
+        out.append({
+            "version": v.get("version_number") or "",
+            "mc": v.get("game_versions") or [],
+            "loaders": v.get("loaders") or [],
+            "date": (v.get("date_published") or "")[:10],
+            "name": main.get("filename") or "",
+            "url": main.get("url") or "",
+            "size": main.get("size") or 0,
+            "deps": deps,
+        })
+    out.sort(key=lambda x: x["date"], reverse=True)
     return out
