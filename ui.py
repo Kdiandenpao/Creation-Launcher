@@ -1131,20 +1131,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                         self._wiz_crow_frame.destroy()
                 except Exception:
                     pass
-                self._wiz_crow_frame = ctk.CTkFrame(box, fg_color="transparent")
-                self._wiz_crow_frame.pack(side="bottom", fill="x", padx=20, pady=(0, 4))
-                ctk.CTkLabel(self._wiz_crow_frame, text="主题色：", font=("Microsoft YaHei", 9),
-                             text_color=TEXT_DIM).pack(side="left")
-                for cname, cval in ACCENT_PRESETS.items():
-                    ctk.CTkButton(self._wiz_crow_frame, text=cname, width=52, height=26,
-                                  corner_radius=13, fg_color=cval, hover_color=cval,
-                                  font=("Microsoft YaHei", 9),
-                                  command=lambda n=cname: (self.cfg.__setitem__("accent", n),
-                                                           save_cfg(self.cfg),
-                                                           messagebox.askyesno("应用主题色", f"切换到「{n}」并重启启动器？")
-                                                           and self._apply_theme_now())
-                                  ).pack(side="left", padx=3)
-                # 主题色
                 ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
                               fg_color=ACCENT, hover_color=ACCENT_HOVER,
                               font=("Microsoft YaHei", 10),
@@ -6731,6 +6717,18 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         def _save_bg(v):
             self.cfg["light"] = (v == "浅色")
             save_cfg(self.cfg)
+            # 立刻把常量改回对应色（即使不重启，重开的窗口也是对的）
+            global BG_MAIN, BG_CARD, BG_INPUT, BG_BTN, BG_BTN_HOVER, TEXT_MAIN, TEXT_STRONG, TEXT_SUB, TEXT_DIM, TEXT_FAINT
+            if self.cfg["light"]:
+                BG_MAIN, BG_CARD, BG_INPUT = "#F2F4F7", "#FFFFFF", "#E9EDF2"
+                BG_BTN, BG_BTN_HOVER = "#DDE3EA", "#CBD3DD"
+                TEXT_MAIN, TEXT_STRONG = "#1F2328", "#111418"
+                TEXT_SUB, TEXT_DIM, TEXT_FAINT = "#4B5563", "#6B7280", "#9AA3AF"
+            else:
+                BG_MAIN, BG_CARD, BG_INPUT = "#0D0F14", "#181B23", "#12141A"
+                BG_BTN, BG_BTN_HOVER = "#232838", "#2E3448"
+                TEXT_MAIN, TEXT_STRONG = "#E6E8EC", "#F3F4F6"
+                TEXT_SUB, TEXT_DIM, TEXT_FAINT = "#A3AAB8", "#6B7280", "#4B5563"
             if messagebox.askyesno("应用配色", f"切换到「{v}」并重启启动器？"):
                 self._apply_theme_now()
         bg_seg.configure(command=_save_bg)
