@@ -432,6 +432,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.selected = None
         self.proc = None
         self.q = queue.Queue()
+        self.mod_q = queue.Queue()
         self.dl_queue = queue.Queue()
         self.srv_queue = queue.Queue()
         self.log_fp = None
@@ -2087,6 +2088,52 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                status=self.mp_status, kind_hint="整合包")
         self._mp_rows = rows
 
+    def _install_mrpack(self, src, name):
+        """安装本地 .mrpack（导入本地整合包时调用）"""
+        def work():
+            try:
+                info = modpack.parse(Path(src))
+                self.mod_q.put(("mp_status",
+                                f"包「{info['name']}」｜MC {info['mc']}｜{info['loader']} {info['loader_ver']}",
+                                TEXT_SUB))
+                self._set_global_progress(text=f"安装整合包「{info['name']}」")
+                pack_dir_name = "".join(c for c in info["name"] if c not in '\\/:*?"<>|')[:40]
+                if info["loader"] in ("Fabric", "Quilt"):
+                    vid = loaders.install_fabric_like(
+                        info["loader"], info["mc"], info["loader_ver"], core.MC_DIR,
+                        log=lambda m: self.mod_q.put(("mp_log", m)), progress=None)
+                elif info["loader"] in ("Forge", "NeoForge"):
+                    java = loaders.find_java(core.MC_DIR)
+                    vid = loaders.install_forge_like(
+                        info["loader"], info["mc"], info["loader_ver"], core.MC_DIR, java,
+                        log=lambda m: self.mod_q.put(("mp_log", m)))
+                else:
+                    vid = info["mc"]
+                vdir = core.MC_DIR / "versions" / vid
+                mods_dir = vdir / "mods"
+                mods_dir.mkdir(parents=True, exist_ok=True)
+                total = len([f for f in info["files"] if Path(f["path"]).name.endswith((".jar", ".zip"))])
+                done = 0
+                for f2 in info["files"]:
+                    nm = Path(f2["path"]).name
+                    if not nm.endswith((".jar", ".zip")):
+                        continue
+                    done += 1
+                    self.mod_q.put(("mp_status", f"下载模组 {done}/{total}：{nm}", "#E0A800"))
+                    fastdl.download(f2["url"], mods_dir / nm)
+                    if total:
+                        self._set_global_progress(frac=done / total,
+                                                  text=f"整合包容模组 {done}/{total}")
+                n = modpack.extract_overrides(Path(src), vdir)
+                self.mod_q.put(("mp_status",
+                                f"✅ 整合包「{info['name']}」安装完成（{n} 个配置文件）", "#3FB950"))
+                self._set_global_progress(frac=1.0, text="整合包安装完成")
+                self.mod_q.put(("mp_refresh", vid))
+            except Exception as e:
+                self.mod_q.put(("mp_status", f"❌ {e}", DANGER))
+                self._set_global_progress(frac=1.0, text="整合包安装失败")
+        threading.Thread(target=work, daemon=True).start()
+
     def _mp_install(self, item):
         if self._mp_busy:
             messagebox.showinfo("正在安装", "上一个整合包还在安装中，请稍等")
@@ -2105,8 +2152,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 tmp = Path(tempfile.gettempdir()) / f["name"]
                 self.mod_q.put(("mp_status", f"下载 {f['name']}…", "#E0A800"))
                 if not modpack.download(f["url"], tmp,
-                                        progress=lambda d, t: self.mod_q.put(
-                                            ("mp_prog", d / t if t else 0))):
+                                        progress=lambda d, t: (
+                                            self.mod_q.put(("mp_prog", d / t if t else 0)),
+                                            self._set_global_progress(
+                                                frac=(d / t if t else 0),
+                                                text=f"整合包 {f['name']}",
+                                                done=d, total=t))):
                     self.mod_q.put(("mp_status", "❌ 整合包下载失败（需要代理）", DANGER))
                     self.mod_q.put(("mp_done", None))
                     return
@@ -2147,12 +2198,15 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                     f"下载模组 {i}/{total}：{name}", "#E0A800"))
                     fastdl.download(f2["url"], mods_dir / name)
                     self.mod_q.put(("mp_prog", i / total))
+                    self._set_global_progress(frac=i / total,
+                                              text=f"整合包容模组 {i}/{total}")
 
                 # 3. 解压覆盖文件
                 self.mod_q.put(("mp_status", "解压配置覆盖文件…", "#E0A800"))
                 n = modpack.extract_overrides(tmp, vdir)
                 self.mod_q.put(("mp_status",
                                 f"✅ 整合包「{info['name']}」安装完成（{n} 个配置文件）", "#3FB950"))
+                self._set_global_progress(frac=1.0, text=f"整合包「{info['name']}」安装完成")
                 self.mod_q.put(("mp_refresh", vid))
             except Exception as e:
                 self.mod_q.put(("mp_status", f"❌ {e}", DANGER))
