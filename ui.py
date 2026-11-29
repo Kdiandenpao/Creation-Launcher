@@ -1028,7 +1028,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.inst_menu = ctk.CTkOptionMenu(
             top, values=self.inst_names or ["（无实例）"], variable=self.inst_var,
             width=340, height=32, corner_radius=8, fg_color=BG_BTN,
-            button_color="#2E3448", font=("Segoe UI", 12),
+            button_color=BG_BTN, font=("Segoe UI", 12),
             command=self._switch_instance)
         self.inst_menu.pack(side="left", padx=4)
         tip(self.inst_menu, "切换 .minecraft 实例\n可以同时管理多个不同位置的 .minecraft 文件夹")
@@ -1871,7 +1871,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_SUB).pack(side="left")
         self.pl_mc = ctk.CTkComboBox(r2, values=["1.20.1"], width=110, height=28,
                                      corner_radius=8, fg_color=BG_BTN,
-                                     border_width=0, button_color="#2E3448",
+                                     border_width=0, button_color=BG_BTN,
                                      font=("Microsoft YaHei", 10),
                                      dropdown_font=("Microsoft YaHei", 10),
                                      state="readonly")
@@ -1880,7 +1880,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_SUB).pack(side="left")
         self.pl_target = ctk.CTkOptionMenu(r2, values=["（还没有服务器）"], width=200,
                                            height=28, corner_radius=8,
-                                           fg_color=BG_BTN, button_color="#2E3448",
+                                           fg_color=BG_BTN, button_color=BG_BTN,
                                            font=("Microsoft YaHei", 10))
         self.pl_target.pack(side="left", padx=4)
         tip(self.pl_target, "插件只能装到服务器\n会放进 servers/<名字>/plugins")
@@ -4003,7 +4003,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         msrc = ctk.CTkOptionMenu(r1, values=["全部来源", "Modrinth", "CurseForge"],
                                  variable=self.ms_src, width=120, height=30,
                                  corner_radius=8, fg_color=BG_BTN,
-                                 button_color="#2E3448", font=("Microsoft YaHei", 10),
+                                 button_color=BG_BTN, font=("Microsoft YaHei", 10),
                                  command=self._on_mod_source)
         msrc.pack(side="left", padx=(4, 12))
         tip(msrc, "Modrinth：模组多、更新快\n"
@@ -4055,7 +4055,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_SUB).pack(side="left")
         self.ms_mc = ctk.CTkComboBox(r2, values=[""], width=110, height=28,
                                      corner_radius=8, fg_color=BG_BTN,
-                                     border_width=0, button_color="#2E3448",
+                                     border_width=0, button_color=BG_BTN,
                                      font=("Microsoft YaHei", 10),
                                      dropdown_font=("Microsoft YaHei", 10),
                                      state="readonly")
@@ -4065,7 +4065,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.ms_loader = ctk.CTkOptionMenu(r2, values=["Fabric", "Forge", "Quilt",
                                                        "NeoForge", "不限"],
                                            width=100, height=28, corner_radius=8,
-                                           fg_color=BG_BTN, button_color="#2E3448",
+                                           fg_color=BG_BTN, button_color=BG_BTN,
                                            font=("Microsoft YaHei", 10))
         self.ms_loader.pack(side="left", padx=(4, 12))
 
@@ -4073,7 +4073,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_SUB).pack(side="left")
         self.ms_target = ctk.CTkOptionMenu(r2, values=["（先刷新）"], width=200,
                                            height=28, corner_radius=8,
-                                           fg_color=BG_BTN, button_color="#2E3448",
+                                           fg_color=BG_BTN, button_color=BG_BTN,
                                            font=("Microsoft YaHei", 10))
         self.ms_target.pack(side="left", padx=4)
         tip(self.ms_target, "选「游戏版本 xxx」→ 装进那个版本的 mods\n"
@@ -6298,7 +6298,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                values=["PCL 同款优化（推荐）", "轻量优化", "不用额外参数"],
                                variable=preset_var, width=200, height=30,
                                corner_radius=8, fg_color=BG_BTN,
-                               button_color="#2E3448", font=("Microsoft YaHei", 11),
+                               button_color=BG_BTN, font=("Microsoft YaHei", 11),
                                command=on_preset)
         pm.pack(side="left")
         tip(pm, "PCL 同款：G1GC + AlwaysPreTouch + 字符串去重等\n"
@@ -7285,7 +7285,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_SUB).pack(side="left", padx=(0, 6))
 
         # ---- Rust 版（社区重写）入口 ----
-        rust_box = ctk.CTkFrame(p, corner_radius=12, fg_color="#1A1625")
+        rust_box = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
         rust_box.pack(fill="x", pady=(0, 8))
         rh = ctk.CTkFrame(rust_box, fg_color="transparent")
         rh.pack(fill="x", padx=14, pady=(10, 2))
@@ -7341,7 +7341,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         src_menu = ctk.CTkOptionMenu(row, values=downloader.source_names(),
                                      variable=self.src_var, width=160, height=30,
                                      corner_radius=8, fg_color=BG_BTN,
-                                     button_color="#2E3448", font=("Microsoft YaHei", 11),
+                                     button_color=BG_BTN, font=("Microsoft YaHei", 11),
                                      command=self._on_source_change)
         src_menu.pack(side="left", padx=(0, 10))
         tip(src_menu, "官方源：Mojang 服务器\n镜像源：BMCLAPI（国内更快）")
@@ -7355,7 +7355,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         cat_menu = ctk.CTkOptionMenu(row, values=downloader.CATEGORIES,
                                      variable=self.cat_var, width=140, height=30,
                                      corner_radius=8, fg_color=BG_BTN,
-                                     button_color="#2E3448", font=("Microsoft YaHei", 10),
+                                     button_color=BG_BTN, font=("Microsoft YaHei", 10),
                                      command=self._on_category_change)
         cat_menu.pack(side="left")
         tip(cat_menu, "原版：正式发布的版本（1.20.1 等）\n"
@@ -7410,7 +7410,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.loader_menu = ctk.CTkOptionMenu(r2, values=loaders.LOADERS,
                                              variable=self.loader_var, width=170, height=28,
                                              corner_radius=8, fg_color=BG_BTN,
-                                             button_color="#2E3448",
+                                             button_color=BG_BTN,
                                              font=("Microsoft YaHei", 11),
                                              command=self._on_loader_change)
         self.loader_menu.pack(side="left")
@@ -7424,7 +7424,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.lver_menu = ctk.CTkComboBox(r3, values=["—"], variable=self.lver_var,
                                          width=170, height=28, corner_radius=8,
                                          fg_color=BG_BTN, border_width=0,
-                                         button_color="#2E3448",
+                                         button_color=BG_BTN,
                                          font=("Microsoft YaHei", 11),
                                          dropdown_font=("Microsoft YaHei", 11),
                                          state="readonly")
@@ -7440,7 +7440,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.of_menu = ctk.CTkOptionMenu(rof, values=loaders.SHADER_TOOLS,
                                          variable=self.of_var, width=170, height=28,
                                          corner_radius=8, fg_color=BG_BTN,
-                                         button_color="#2E3448",
+                                         button_color=BG_BTN,
                                          font=("Microsoft YaHei", 11),
                                          command=self._on_of_change)
         self.of_menu.pack(side="left")
@@ -8084,7 +8084,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         self.srv_type = row("服务端类型", lambda r: ctk.CTkOptionMenu(
             r, values=srv.SERVER_TYPES, width=210, height=30, corner_radius=8,
-            fg_color=BG_BTN, button_color="#2E3448", font=("Microsoft YaHei", 11)),
+            fg_color=BG_BTN, button_color=BG_BTN, font=("Microsoft YaHei", 11)),
             "原版：纯净服务端\nPaper：优化版 + 支持插件，最推荐\nFabric：模组服")
 
         ir = ctk.CTkFrame(sc, fg_color="transparent")
@@ -8120,7 +8120,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      font=("Microsoft YaHei", 11), text_color=TEXT_SUB).pack(side="left")
         self.srv_ver = ctk.CTkComboBox(vr, values=["点右侧刷新"], width=140, height=30,
                                        corner_radius=8, fg_color=BG_BTN, border_width=0,
-                                       button_color="#2E3448", font=("Microsoft YaHei", 11),
+                                       button_color=BG_BTN, font=("Microsoft YaHei", 11),
                                        dropdown_font=("Microsoft YaHei", 11), state="readonly")
         self.srv_ver.pack(side="left")
         tip(self.srv_ver, "服务器版本\n玩家的游戏版本必须和这里一致")
@@ -9732,7 +9732,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ld_var = ctk.StringVar(value="Fabric")
         ld_menu = ctk.CTkOptionMenu(r1, values=["Fabric", "Quilt", "Forge", "NeoForge"],
                                     variable=ld_var, width=170, height=30, corner_radius=8,
-                                    fg_color=BG_BTN, button_color="#2E3448",
+                                    fg_color=BG_BTN, button_color=BG_BTN,
                                     font=("Microsoft YaHei", 11))
         ld_menu.pack(side="left")
         tip(ld_menu, "Fabric / Quilt：轻量，加载快\n"
@@ -9746,7 +9746,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         lv_menu = ctk.CTkComboBox(r2, values=["点「获取版本」"], variable=lv_var,
                                   width=170, height=30, corner_radius=8,
                                   fg_color=BG_BTN, border_width=0,
-                                  button_color="#2E3448", font=("Microsoft YaHei", 11),
+                                  button_color=BG_BTN, font=("Microsoft YaHei", 11),
                                   dropdown_font=("Microsoft YaHei", 11), state="readonly")
         lv_menu.pack(side="left", padx=(0, 8))
 
