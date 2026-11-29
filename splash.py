@@ -65,13 +65,17 @@ def build_backdrop(w, h, cx, cy, radius):
 
 
 class Splash:
-    def __init__(self, root, on_done=None):
+    def __init__(self, root, on_done=None, light=False):
         self.root = root
         self.on_done = on_done
+        self.light = bool(light)
+        self.bg = "#F5F6F8" if self.light else BG
+        self.fg = "#1F2328" if self.light else TEXT
+        self.sub_fg = "#2F6FE4" if self.light else SUB
         self.w, self.h = 380, 350
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
-        self.win.configure(bg=BG)
+        self.win.configure(bg=self.bg)
         sw = self.win.winfo_screenwidth()
         sh = self.win.winfo_screenheight()
         self.win.geometry(f"{self.w}x{self.h}+{(sw-self.w)//2}+{(sh-self.h)//2 - 40}")
@@ -80,19 +84,19 @@ class Splash:
         # 背景微光
         self.glow = build_backdrop(self.w, self.h, self.w // 2, 138, 120)
         self.glow_photo = ImageTk.PhotoImage(self.glow)
-        tk.Label(self.win, image=self.glow_photo, bg=BG, borderwidth=0).place(x=0, y=0)
+        tk.Label(self.win, image=self.glow_photo, bg=self.bg, borderwidth=0).place(x=0, y=0)
 
         # logo
         logo = build_logo(150)
         self.logo_photo = ImageTk.PhotoImage(logo)
-        self.logo_lbl = tk.Label(self.win, image=self.logo_photo, bg=BG, borderwidth=0)
+        self.logo_lbl = tk.Label(self.win, image=self.logo_photo, bg=self.bg, borderwidth=0)
         self.logo_lbl.place(relx=0.5, y=62, anchor="n")
 
-        tk.Label(self.win, text="CL 创造启动器", bg=BG, fg=TEXT,
+        tk.Label(self.win, text="CL 创造启动器", bg=self.bg, fg=self.fg,
                  font=("Microsoft YaHei", 18, "bold")).place(relx=0.5, y=238, anchor="n")
-        tk.Label(self.win, text="Creation Launcher  ·  Beta2.0", bg=BG, fg=SUB,
+        tk.Label(self.win, text="Creation Launcher  ·  Beta2.0", bg=self.bg, fg=self.sub_fg,
                  font=("Microsoft YaHei", 10)).place(relx=0.5, y=272, anchor="n")
-        tk.Frame(self.win, bg=SUB, height=2, width=64).place(relx=0.5, y=300, anchor="n")
+        tk.Frame(self.win, bg=self.sub_fg, height=2, width=64).place(relx=0.5, y=300, anchor="n")
 
         self.win.lift()
         self._fade(0.0, 1.0, 10, 18, lambda: self.win.after(1200, self._out))

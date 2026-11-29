@@ -512,7 +512,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             try:
                 self.withdraw()
                 self.update_idletasks()
-                self.after(60, self._play_splash)
+                self.after(60, lambda: self._play_splash())
                 self.after(1750, self._show_main_after_splash)
             except Exception:
                 self.deiconify()
@@ -986,6 +986,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         d.text(((S - tw) / 2 - bbox[0], (S - th) / 2 - bbox[1] - S * 0.02),
                txt, font=font, fill=(255, 255, 255, 255))
         return img.resize((size, size), Image.LANCZOS)
+
+    def _is_light(self):
+        try:
+            h = (BG_MAIN or "#0D0F14").lstrip("#")
+            if len(h) == 3:
+                h = "".join(c * 2 for c in h)
+            r, g, b = (int(h[i:i+2], 16) for i in (0, 2, 4))
+            return (0.299*r + 0.587*g + 0.114*b) / 255 > 0.6
+        except Exception:
+            return False
 
     def _play_splash(self):
         """启动动画（splash.py：代码绘制 + 淡入淡出）"""
