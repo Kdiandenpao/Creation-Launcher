@@ -360,7 +360,7 @@ class Tooltip:
                        font=("Microsoft YaHei", 11), wraplength=460)
         lbl.pack()
         self.tip.update_idletasks()
-        tw, th = lbl.winfo_reqwidth() + 2, lbl.winfo_reqheight() + 2
+        tw, th = max(lbl.winfo_reqwidth() + 14, 120), lbl.winfo_reqheight() + 14
 
         wx = self.widget.winfo_rootx()
         wy = self.widget.winfo_rooty()
@@ -380,6 +380,7 @@ class Tooltip:
             x = 10
         # 同时指定尺寸，避免高 DPI 下文字被裁掉
         self.tip.wm_geometry(f"{int(tw)}x{int(th)}+{int(x)}+{int(y)}")
+        self.tip.update_idletasks()
         try:
             self.tip.lift()
         except Exception:
