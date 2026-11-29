@@ -7,7 +7,7 @@
 | 渠道 | 地址 | 说明 |
 |---|---|---|
 | **123 云盘（推荐）** | https://1834946123.share.123pan.cn/123pan/1BxoTd-j4LWh | 提取码 `yTAB`，不限速 |
-| **蓝奏云（备用）** | https://wwbqh.lanzouc.com/iGuB94hrw5de | 提取码 `ex9d`，不限速 |
+| **蓝奏云（备用）** | https://wwbqh.lanzouc.com/iAqzC4ht112f | 提取码 `bxyb`，不限速 |
 | 源码（GitHub） | https://github.com/Kdiandenpao/Creation-Launcher | GPL-3.0 |
 | 源码备份 | 网盘内 `CL-源码备份-*.zip` | 可自行编译 |
 
