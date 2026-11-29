@@ -43,15 +43,19 @@ def _get_json(url: str, headers=None, timeout=25, prefer_mirror_fallback=None):
 
 # ---------------- Modrinth ----------------
 def search_modrinth(query: str, mc: str = "", loader: str = "", limit: int = 20,
-                    project_type: str = "mod"):
+                    project_type: str = "mod", categories=None, index: str = "relevance"):
     facets = [[f"project_type:{project_type}"]]
     if mc:
         facets.append([f"versions:{mc}"])
     ld = LOADER_MAP.get(loader, "")
     if ld and project_type == "mod":
         facets.append([f"categories:{ld}"])
+    if categories:
+        cats = categories if isinstance(categories, (list, tuple)) else [categories]
+        facets.append([f"categories:{c}" for c in cats if c])
     q = urllib.parse.urlencode({"query": query, "limit": limit,
-                                "facets": json.dumps(facets)})
+                                "facets": json.dumps(facets),
+                                "index": index})
     data = _get_json(f"{MIRROR}/modrinth/v2/search?{q}",
                      prefer_mirror_fallback=f"{MODRINTH_DIRECT}/search?{q}")
     out = []
@@ -180,10 +184,12 @@ def curseforge_files(mod_id, mc: str = "", loader: str = "", api_key: str = ""):
 
 # ---------------- 统一入口 ----------------
 def search(source: str, query: str, mc: str = "", loader: str = "",
-           cf_key: str = "", limit: int = 20, project_type: str = "mod"):
+           cf_key: str = "", limit: int = 20, project_type: str = "mod",
+           categories=None, index: str = "relevance"):
     if source == "CurseForge":
         return search_curseforge(query, mc, loader, cf_key, limit)
-    return search_modrinth(query, mc, loader, limit, project_type)
+    return search_modrinth(query, mc, loader, limit, project_type,
+                           categories=categories, index=index)
 
 
 def files(source: str, mod_id, mc: str = "", loader: str = "", cf_key: str = ""):

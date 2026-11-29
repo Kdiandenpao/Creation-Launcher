@@ -1852,6 +1852,20 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       font=("Microsoft YaHei", 10, "bold"),
                       command=self._mp_import_local).pack(side="left", padx=6)
 
+        # 分类栏
+        cat_row = ctk.CTkFrame(parent, fg_color="transparent")
+        cat_row.pack(fill="x", pady=(0, 4))
+        ctk.CTkLabel(cat_row, text="分类", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(side="left", padx=(0, 6))
+        self._mp_cat = ctk.CTkSegmentedButton(
+            cat_row, values=["全部", "科技", "冒险", "魔法", "优化", "轻量"],
+            height=28, font=("Microsoft YaHei", 10),
+            selected_color=ACCENT, selected_hover_color=ACCENT_HOVER,
+            command=lambda v: self._mp_store(category=v, query=""))
+        self._mp_cat.set("全部")
+        self._mp_cat.pack(side="left", fill="x", expand=True)
+
         self.mp_status = ctk.CTkLabel(parent, text="整合包 = 加载器 + 一堆模组 + 配置，一键装好",
                                       anchor="w", font=("Microsoft YaHei", 10),
                                       text_color=TEXT_DIM)
@@ -1861,6 +1875,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.mp_list.pack(fill="both", expand=True)
         self._mp_rows = []
         self._mp_busy = False
+        # 首次进入自动加载热门整合包
+        self.after(400, lambda: self._mp_store(category="全部", query=""))
 
     def _mp_import_local(self):
         """导入本地整合包（.mrpack / .zip）"""
@@ -1930,6 +1946,34 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         threading.Thread(target=work, daemon=True).start()
 
+    MP_CATS = {"科技": "technology", "冒险": "adventure", "魔法": "magic",
+               "优化": "optimization", "轻量": "lightweight"}
+
+    def _mp_store(self, category="全部", query=""):
+        """整合包商店：按分类/搜索词加载（按下载量排序）"""
+        cat = self.MP_CATS.get(category or "全部")
+        label = category or "全部"
+        try:
+            self.mp_status.configure(text=f"正在加载「{label}」整合包…", text_color="#E0A800")
+        except Exception:
+            return
+        for w in self.mp_list.winfo_children():
+            w.destroy()
+        if not hasattr(self, "mod_q"):
+            self.mod_q = queue.Queue()
+
+        def work():
+            try:
+                res = modsrc.search("Modrinth", query or "",
+                                    project_type="modpack", limit=30,
+                                    categories=[cat] if cat else None,
+                                    index="downloads")
+                res.sort(key=lambda x: x.get("downloads", 0), reverse=True)
+                self.mod_q.put(("mp_results", res))
+            except Exception as e:
+                self.mod_q.put(("mp_status", f"❌ 加载失败：{e}", DANGER))
+        threading.Thread(target=work, daemon=True).start()
+
     def _mp_search(self, query):
         query = (query or "").strip()
         if not query:
@@ -1956,37 +2000,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _show_mp_results(self, res):
-        for w in self.mp_list.winfo_children():
-            w.destroy()
-        self._mp_rows = []
-        if not res:
-            self.mp_status.configure(text="没搜到，换个词试试", text_color="#E0A800")
-            return
-        self.mp_status.configure(text=f"找到 {len(res)} 个整合包", text_color=TEXT_DIM)
-        for item in res:
-            row = ctk.CTkFrame(self.mp_list, fg_color=BG_INPUT, corner_radius=8)
-            row.pack(fill="x", padx=4, pady=2)
-            ilbl = ctk.CTkLabel(row, text="📦", width=44, height=44,
-                                fg_color=BG_CARD, corner_radius=8,
-                                font=("Segoe UI Emoji", 18))
-            ilbl.pack(side="left", padx=(8, 2), pady=6)
-            left = ctk.CTkFrame(row, fg_color="transparent")
-            left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
-            ctk.CTkLabel(left, text=item["title"], anchor="w",
-                         font=("Microsoft YaHei", 12, "bold"),
-                         text_color=TEXT_MAIN).pack(fill="x")
-            ctk.CTkLabel(left, text=item["desc"], anchor="w", wraplength=520,
-                         justify="left", font=("Microsoft YaHei", 10),
-                         text_color=TEXT_SUB).pack(fill="x")
-            dl = item.get("downloads", 0)
-            ctk.CTkLabel(left, text=f"下载 {dl//1000}K", anchor="w",
-                         font=("Microsoft YaHei", 9), text_color=TEXT_FAINT).pack(fill="x")
-            b = ctk.CTkButton(row, text="安装", width=64, height=28, corner_radius=8,
-                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 11),
-                              command=lambda it=item: self._mp_install(it))
-            b.pack(side="right", padx=8)
-            self._mp_rows.append((item, ilbl))
+        rows = self._dl_render(self.mp_list, res,
+                               install_cb=self._mp_install,
+                               install_text="一键安装", emoji="📦",
+                               status=self.mp_status, kind_hint="整合包")
+        self._mp_rows = rows
 
     def _mp_install(self, item):
         if self._mp_busy:
