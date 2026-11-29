@@ -782,7 +782,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
     def _publish_update_dialog(self):
         win = ctk.CTkToplevel(self)
         win.title("发布更新通知")
-        win.geometry("460x430")
+        win.geometry("460x520")
         win.configure(fg_color=BG_MAIN)
         win.transient(self)
         win.grab_set()
