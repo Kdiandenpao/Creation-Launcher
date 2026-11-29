@@ -1,5 +1,7 @@
 # CL 创造启动器 — 开发进度
 
+> 📦 **发布渠道与 1.0.0 发布步骤见 [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md)**
+
 > 版本：**Beta**
 > 最后更新：2026-11-29 05:45
 > 位置：`D:\CL-Launcher\`
