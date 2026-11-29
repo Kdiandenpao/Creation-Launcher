@@ -822,6 +822,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                            font=("Microsoft YaHei", 10), text_color=DANGER)
         msg.pack(fill="x", padx=18)
 
+        force_var = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(win, text="强制更新（不更新就无法继续使用）",
+                        variable=force_var, font=("Microsoft YaHei", 10),
+                        text_color=TEXT_SUB).pack(fill="x", padx=20, pady=(0, 8))
+
         def do_publish():
             ver = ver_e.get().strip()
             url = url_e.get().strip()
@@ -833,7 +838,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             win.update_idletasks()
 
             def work():
-                ok = boardsrc.publish_update(ver, url, notes)
+                try:
+                    ok = boardsrc.publish_update(ver, url, notes, force=bool(force_var.get()))
+                except TypeError:
+                    ok = boardsrc.publish_update(ver, url, notes)
                 def done():
                     if ok:
                         msg.configure(text=f"✅ 已发布 {ver}，用户下次启动会收到",
@@ -883,16 +891,59 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         box.insert("1.0", notes or "（这个版本没有写更新说明）")
         box.configure(state="disabled")
 
+        prog = ctk.CTkProgressBar(win, height=8, corner_radius=4, progress_color=ACCENT)
+        prog.set(0)
+        ptext = ctk.CTkLabel(win, text="", font=("Microsoft YaHei", 9), text_color=TEXT_DIM)
+
+        def _force_quit():
+            if data.get("force"):
+                if not messagebox.askyesno(
+                        "必须更新",
+                        "这个版本要求必须更新后才能使用。\n\n现在退出启动器吗？",
+                        parent=win):
+                    return
+            win.destroy()
+
+        if data.get("force"):
+            win.protocol("WM_DELETE_WINDOW", _force_quit)
+            ctk.CTkLabel(win, text="⚠️ 此版本为强制更新，不更新无法继续使用",
+                         font=("Microsoft YaHei", 10), text_color="#E0A800").pack(
+                fill="x", padx=20, pady=(0, 6))
+
         def do_update():
             if not url:
                 messagebox.showinfo("提示", "没有提供下载地址", parent=win)
                 return
-            try:
-                import webbrowser
-                webbrowser.open(url)
-                self._log(f"已打开更新地址：{url}")
-            except Exception:
-                pass
+            import updater
+            if not updater.is_zip(url):
+                try:
+                    import webbrowser
+                    webbrowser.open(url)
+                except Exception:
+                    pass
+                return
+            prog.pack(fill="x", padx=20, pady=(0, 2))
+            ptext.pack(fill="x", padx=20, pady=(0, 8))
+            ptext.configure(text="正在下载更新…")
+
+            def work():
+                try:
+                    z = updater.download_update(
+                        url, log=lambda m: self._log(m),
+                        progress=lambda d, t: self._ui(
+                            lambda: (prog.set(d / t if t else 0),
+                                     ptext.configure(text=f"下载中 {d/1048576:.1f}/{t/1048576:.1f} MB"))))
+                    self._ui(lambda: ptext.configure(text="正在解压…"))
+                    bat = updater.apply_update(z, log=lambda m: self._log(m))
+                    self._ui(lambda: ptext.configure(text="即将重启完成更新…"))
+                    time.sleep(1.0)
+                    updater.launch_updater(bat)
+                    self._ui(lambda: (win.destroy(), self._exit_for_update()))
+                except Exception as e:
+                    self._ui(lambda: ptext.configure(text=f"更新失败：{e}", text_color=DANGER))
+                    self._log(f"自动更新失败：{e}")
+
+            threading.Thread(target=work, daemon=True).start()
             win.destroy()
 
         row = ctk.CTkFrame(win, fg_color="transparent")

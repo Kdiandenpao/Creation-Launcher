@@ -79,9 +79,9 @@ def fetch(since: str = "all") -> list:
 UPDATE_TOPIC = "cl-launcher-update-2026"
 
 
-def publish_update(version: str, url: str, notes: str) -> bool:
+def publish_update(version: str, url: str, notes: str, force: bool = False) -> bool:
     """发布新版本通知（开发者用）"""
-    payload = {"version": version, "url": url, "notes": notes,
+    payload = {"version": version, "url": url, "notes": notes, "force": bool(force),
                "t": int(time.time())}
     try:
         req = urllib.request.Request(
