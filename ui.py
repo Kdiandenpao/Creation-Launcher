@@ -349,13 +349,17 @@ class Tooltip:
             return
         self.tip = tk.Toplevel(self.widget)
         self.tip.wm_overrideredirect(True)
+        try:
+            self.tip.configure(background=BG_CARD)   # 防止默认白底露出"白条"
+        except Exception:
+            pass
         lbl = tk.Label(self.tip, text=self.text, justify="left",
                        background=BG_BTN, foreground=TEXT_STRONG,
                        relief="flat", borderwidth=0, padx=16, pady=12,
                        font=("Microsoft YaHei", 11), wraplength=460)
         lbl.pack()
         self.tip.update_idletasks()
-        tw, th = lbl.winfo_reqwidth() + 4, lbl.winfo_reqheight() + 4
+        tw, th = lbl.winfo_reqwidth() + 2, lbl.winfo_reqheight() + 2
 
         wx = self.widget.winfo_rootx()
         wy = self.widget.winfo_rooty()
