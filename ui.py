@@ -3806,37 +3806,60 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self.ms_status.configure(text="没搜到，换个关键词试试", text_color="#E0A800")
             return
         self.ms_status.configure(text=f"找到 {len(res)} 个结果", text_color=TEXT_DIM)
-        for item in res:
-            row = ctk.CTkFrame(self.ms_list, fg_color=BG_INPUT, corner_radius=8)
-            row.pack(fill="x", padx=4, pady=2)
-            # 模组图标（先占位，图片异步下载后回填）
-            ilbl = ctk.CTkLabel(row, text="🖼", width=44, height=44,
-                                fg_color=BG_CARD, corner_radius=8,
-                                font=("Segoe UI Emoji", 16))
-            ilbl.pack(side="left", padx=(8, 2), pady=6)
-            left = ctk.CTkFrame(row, fg_color="transparent")
-            left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
-            tlbl = ctk.CTkLabel(left, text=item["title"], anchor="w",
-                                font=("Microsoft YaHei", 12, "bold"),
+
+        # 卡片网格：2 列
+        try:
+            self.ms_list.grid_columnconfigure(0, weight=1)
+            self.ms_list.grid_columnconfigure(1, weight=1)
+        except Exception:
+            pass
+
+        for idx, item in enumerate(res):
+            r, c = idx // 2, idx % 2
+            card = ctk.CTkFrame(self.ms_list, fg_color=BG_INPUT, corner_radius=10)
+            card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
+
+            top = ctk.CTkFrame(card, fg_color="transparent")
+            top.pack(fill="x", padx=10, pady=(10, 2))
+
+            # 图标（异步回填）
+            ilbl = ctk.CTkLabel(top, text="🖼", width=52, height=52,
+                                fg_color=BG_CARD, corner_radius=10,
+                                font=("Segoe UI Emoji", 18))
+            ilbl.pack(side="left", padx=(0, 10))
+
+            mid = ctk.CTkFrame(top, fg_color="transparent")
+            mid.pack(side="left", fill="both", expand=True)
+
+            tlbl = ctk.CTkLabel(mid, text=item["title"], anchor="w",
+                                font=("Microsoft YaHei", 13, "bold"),
                                 text_color=TEXT_MAIN)
             tlbl.pack(fill="x")
-            dlbl = ctk.CTkLabel(left, text=item["desc"], anchor="w", wraplength=520,
-                                justify="left", font=("Microsoft YaHei", 10),
-                                text_color=TEXT_SUB)
-            dlbl.pack(fill="x")
-            self._mod_rows.append((tlbl, dlbl, item, ilbl))
+
             dl = item.get("downloads", 0)
-            ctk.CTkLabel(left,
-                         text=f"{item['source']} · 下载 {dl/1000000:.1f}M" if dl >= 1000000
-                         else f"{item['source']} · 下载 {dl//1000}K",
-                         anchor="w", font=("Microsoft YaHei", 9),
+            dltxt = (f"下载 {dl/1000000:.1f}M" if dl >= 1000000 else
+                     f"下载 {dl//1000}K" if dl >= 1000 else f"下载 {dl}")
+            ctk.CTkLabel(mid, text=f"{item['source']} · {dltxt}", anchor="w",
+                         font=("Microsoft YaHei", 9),
                          text_color=TEXT_FAINT).pack(fill="x")
-            b = ctk.CTkButton(row, text="安装", width=64, height=28, corner_radius=8,
-                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 11),
+
+            dlbl = ctk.CTkLabel(card, text=item["desc"], anchor="w",
+                                wraplength=440, justify="left",
+                                font=("Microsoft YaHei", 10),
+                                text_color=TEXT_SUB)
+            dlbl.pack(fill="x", padx=10, pady=(2, 6))
+
+            bottom = ctk.CTkFrame(card, fg_color="transparent")
+            bottom.pack(fill="x", padx=10, pady=(0, 10))
+            b = ctk.CTkButton(bottom, text="安装", width=80, height=30,
+                              corner_radius=8, fg_color=ACCENT,
+                              hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 11, "bold"),
                               command=lambda it=item: self._mod_install(it))
-            b.pack(side="right", padx=8)
+            b.pack(side="right")
             tip(b, "自动挑最新兼容文件下载\n装到你上面选的「下载到」目标")
+
+            self._mod_rows.append((tlbl, dlbl, item, ilbl))
 
         self._start_mod_icons()
         self._start_mod_translate()
