@@ -1349,6 +1349,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self._refresh_packs(kind)
 
     def _pack_search(self, kind, query):
+        _bx = self._pack_online.get(kind)
+        if _bx:
+            try:
+                self._list_loading(_bx["list"])
+            except Exception:
+                pass
         query = (query or "").strip()
         box = self._pack_online.get(kind)
         if not box:
@@ -1870,6 +1876,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.pl_mc.set(mcs[0])
 
     def _plugin_search(self, query):
+        try:
+            self._list_loading(self.pl_list)
+        except Exception:
+            pass
         query = (query or "").strip()
         if not query:
             self.pl_status.configure(text="先输入插件名", text_color="#E0A800")
@@ -7502,6 +7512,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self._log(f"子页面初始化失败：{e}")
 
     def _load_version_list(self):
+        try:
+            self._list_loading(self.vlist)
+        except Exception:
+            pass
         src = self.src_var.get()
         self.dl_status.configure(text=f"正在从「{src}」获取版本列表…", text_color=TEXT_DIM)
         for w in self.vlist.winfo_children():
