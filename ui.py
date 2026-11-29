@@ -143,11 +143,11 @@ def _child_cmd(arg):
 ACCENT = "#4C8DFF"
 
 # 背景调色板（默认深色）
-BG_MAIN = BG_INPUT    # 窗口底
-BG_CARD = BG_CARD    # 卡片
-BG_INPUT = BG_INPUT   # 输入框/日志底
-BG_BTN = BG_BTN     # 普通按钮
-BG_BTN_HOVER = BG_BTN
+BG_MAIN = "#0D0F14"     # 窗口底
+BG_CARD = "#181B23"     # 卡片
+BG_INPUT = "#12141A"    # 输入框/日志底
+BG_BTN = "#232838"      # 普通按钮
+BG_BTN_HOVER = "#2E3448"
 
 # 文字色（浅色底时自动反转）
 TEXT_MAIN = "#E5E7EB"    # 主要文字
