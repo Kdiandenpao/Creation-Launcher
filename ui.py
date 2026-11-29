@@ -456,6 +456,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.gbar_pct.pack(side="left", padx=(0, 10))
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.after(1200, lambda: threading.Thread(target=self._bedrock_boot_check, daemon=True).start())
 
         core.MODE = "msa" if self.cfg.get("mode") == "正版" else "offline"
         core.ISOLATION = self.cfg.get("isolation", "all")
@@ -1158,9 +1159,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       corner_radius=8, fg_color="#2E7D5B", hover_color="#256B4D",
                       font=("Microsoft YaHei", 11), text_color="#E8F5EE",
                       command=self._launch_bedrock).pack(side="left")
-        ctk.CTkLabel(bed_row, text="只需要微软账号，不需要正版游戏",
-                     anchor="w", font=("Microsoft YaHei", 9),
-                     text_color=TEXT_DIM).pack(side="left", padx=8)
+        self._bed_tip = ctk.CTkLabel(bed_row, text="只需要微软账号，不需要正版游戏",
+                                     anchor="w", font=("Microsoft YaHei", 9),
+                                     text_color=TEXT_DIM)
+        self._bed_tip.pack(side="left", padx=8)
 
         self.status = ctk.CTkLabel(p, text="", anchor="w", font=("Segoe UI", 11),
                                    text_color=TEXT_DIM)
@@ -6770,31 +6772,75 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self._set_version_list(ids, latest)
 
     def _launch_bedrock(self):
-        """启动基岩版（Windows 商店版）：只需微软账号，不需要拥有 Java 版"""
-        if not messagebox.askyesno(
-                "启动基岩版",
-                "将打开系统里安装的 Minecraft 基岩版（Windows 商店版）。\n\n"
-                "要求：\n"
-                "· 一个微软账号（登录 Xbox 用）\n"
-                "· 不需要正版游戏（没有 Java 版也能玩）\n"
-                "· 电脑上已安装基岩版\n\n"
-                "没装的话会跳到商店页面。现在打开吗？"):
-            return
+        """启动基岩版：检测安装 → 启动 / 引导安装更新"""
         try:
-            import os
-            os.startfile("minecraft://")
-            self._log("已尝试启动基岩版（minecraft://）")
+            import bedrock as br
         except Exception as e:
-            self._log(f"直接启动失败：{e}")
+            messagebox.showerror("模块缺失", f"bedrock.py 加载失败：{e}")
+            return
+
+        info = br.check(log=lambda m: self._log(m))
+        ver = info.get("version") or ""
+
+        if not info.get("installed"):
+            if messagebox.askyesno(
+                    "没有安装基岩版",
+                    "这台电脑上没检测到 Minecraft 基岩版。\n\n"
+                    "基岩版只能通过微软商店安装（微软没有提供直链下载）。\n"
+                    "要求：一个微软账号即可，不需要正版游戏。\n\n"
+                    "现在打开商店的安装页面吗？"):
+                br.open_store()
+                self._log("已打开微软商店：Minecraft for Windows")
+            return
+
+        if messagebox.askyesno(
+                "启动基岩版",
+                f"已检测到基岩版 {ver}\n"
+                f"商店最近更新：{info.get('store_updated') or '未知'}\n\n"
+                "要求：只需微软账号，不需要正版游戏。\n\n"
+                "现在启动吗？"):
+            ok, msg = br.launch()
+            if ok:
+                self._log(f"已启动基岩版 {ver}")
+                self._set_global_progress(frac=1.0, text=f"基岩版 {ver} 已启动")
+            else:
+                messagebox.showerror(
+                    "启动失败",
+                    f"{msg}\n\n可以试试：\n"
+                    "1. 打开商店 → 库 → 更新一次基岩版\n"
+                    "2. 或在商店里手动打开一次游戏")
+
+    def _bedrock_boot_check(self):
+        """启动器启动时后台检查基岩版（底部进度条显示状态）"""
+        self._set_global_progress(text="正在检查基岩版更新…")
+        try:
+            import bedrock as br
+            info = br.check(log=lambda m: self._log(m))
+            ver = info.get("version") or ""
+            if info.get("installed"):
+                txt = f"基岩版已安装 {ver}"
+                if info.get("store_updated"):
+                    txt += f"（商店更新于 {info['store_updated']}）"
+                self._set_global_progress(frac=1.0, text=txt)
+                self._ui(lambda: self._bed_tip.configure(
+                    text=f"已安装 {ver} · 只差微软账号", text_color=TEXT_DIM))
+            else:
+                self._set_global_progress(frac=1.0, text="未安装基岩版（点按钮可跳商店）")
+                self._ui(lambda: self._bed_tip.configure(
+                    text="未安装 · 点按钮去商店安装（只需微软账号）",
+                    text_color="#E0A800"))
+        except Exception as e:
+            self._log(f"基岩版检查失败：{e}")
+            self._set_global_progress(frac=1.0, text="基岩版检查失败")
+        # 2 秒后恢复"就绪"
+        def reset():
             try:
-                import webbrowser
-                webbrowser.open("ms-windows-store://pdp/?productid=9NBLGGH2JHXJ")
-                messagebox.showinfo(
-                    "没有检测到基岩版",
-                    "你的电脑上可能没装基岩版，已帮你打开微软商店页面。\n\n"
-                    "装好后回来点「基岩版」就能直接启动。")
-            except Exception as e2:
-                messagebox.showerror("打开失败", f"{e}\n{e2}")
+                self.gbar_lbl.configure(text="就绪")
+                self.gbar_prog.set(0)
+                self.gbar_pct.configure(text="")
+            except Exception:
+                pass
+        self.after(2500, reset)
 
     def _set_global_progress(self, frac=None, text=None, done=None, total=None):
         """底部总进度条 + 悬浮小球（线程安全）"""
