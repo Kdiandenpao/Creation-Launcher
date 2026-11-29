@@ -90,7 +90,7 @@ class Splash:
 
         tk.Label(self.win, text="CL 创造启动器", bg=BG, fg=TEXT,
                  font=("Microsoft YaHei", 18, "bold")).place(relx=0.5, y=238, anchor="n")
-        tk.Label(self.win, text="Creation Launcher  ·  Beta", bg=BG, fg=SUB,
+        tk.Label(self.win, text="Creation Launcher  ·  Beta2.0", bg=BG, fg=SUB,
                  font=("Microsoft YaHei", 10)).place(relx=0.5, y=272, anchor="n")
         tk.Frame(self.win, bg=SUB, height=2, width=64).place(relx=0.5, y=300, anchor="n")
 

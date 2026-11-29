@@ -62,7 +62,7 @@ ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
 CFG_PATH = apppaths.app_dir() / "config.json"
-APP_VERSION = "Beta"
+APP_VERSION = "Beta2.0"
 
 
 def _write_crash(exc_type, exc, tb, where="运行"):
@@ -955,7 +955,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         logo_box.pack_propagate(False)
         ctk.CTkLabel(logo_box, text="CL", font=("Segoe UI", 20, "bold"),
                      text_color=ACCENT, height=22).pack()
-        ctk.CTkLabel(logo_box, text="Beta", font=("Segoe UI", 8, "bold"),
+        ctk.CTkLabel(logo_box, text="Beta2.0", font=("Segoe UI", 8, "bold"),
                      text_color=ACCENT, height=12).pack()
 
         ctk.CTkLabel(top, text="实例", font=("Segoe UI", 12),
@@ -4487,10 +4487,14 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             out = dest / f["name"]
             if not quiet:
                 self.mod_q.put(("mstatus", f"下载 {f['name']} → {label}", "#E0A800"))
-            ok = fastdl.download(f["url"], out,
-                                 progress=lambda d, t: self.mod_q.put(
-                                     ("mprog", (d / t) if t else 0)))
+            def _prog(d, t):
+                frac = (d / t) if t else 0
+                self.mod_q.put(("mprog", frac))
+                # 同步底部总进度 + 任务栏小横杠
+                self._set_global_progress(frac=frac, text=f["name"], done=d, total=t)
+            ok = fastdl.download(f["url"], out, progress=_prog)
             if ok:
+                self._set_global_progress(frac=1.0, text=f"{f['name']} 下载完成")
                 self.mod_q.put(("mstatus",
                                 f"✅ {f['name']} 已装到 {label}", "#3FB950"))
             else:
