@@ -62,7 +62,7 @@ ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
 CFG_PATH = apppaths.app_dir() / "config.json"
-APP_VERSION = "Beta2.0.1"
+APP_VERSION = "Beta2.0.2"
 
 
 def _write_crash(exc_type, exc, tb, where="运行"):
@@ -536,6 +536,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.after(2000, _late_check)
 
     def _show_main_after_splash(self):
+        self.after(600, self._onboarding)
         try:
             self.deiconify()
             self.lift()
@@ -1007,6 +1008,120 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         except Exception:
             return False
 
+    def _onboarding(self):
+        """首次启动向导：介绍 → 主题 → 账号 → 启动（可跳过）"""
+        if self.cfg.get("onboarded"):
+            return
+        win = ctk.CTkToplevel(self)
+        win.title("欢迎使用 CL 创造启动器")
+        win.geometry("620x460")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        box = ctk.CTkFrame(win, fg_color=BG_CARD, corner_radius=12)
+        box.pack(fill="both", expand=True, padx=18, pady=18)
+        title = ctk.CTkLabel(box, text="", font=("Microsoft YaHei", 18, "bold"),
+                             text_color=TEXT_STRONG)
+        title.pack(pady=(18, 6))
+        body = ctk.CTkLabel(box, text="", font=("Microsoft YaHei", 11),
+                            text_color=TEXT_SUB, justify="left", wraplength=540)
+        body.pack(padx=24)
+        row = ctk.CTkFrame(box, fg_color="transparent")
+        row.pack(side="bottom", fill="x", padx=20, pady=16)
+
+        state = {"step": 0}
+
+        def finish(skip=False):
+            self.cfg["onboarded"] = True
+            save_cfg(self.cfg)
+            win.destroy()
+            if skip:
+                self._log("已跳过新手教程")
+
+        ctk.CTkButton(row, text="跳过教程", width=96, height=30, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: finish(True)).pack(side="left")
+
+        def next_btn(text, cmd):
+            ctk.CTkButton(row, text=text, width=110, height=32, corner_radius=8,
+                          fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                          font=("Microsoft YaHei", 11, "bold"),
+                          command=cmd).pack(side="right")
+
+        steps = [
+            ("欢迎使用 CL 创造启动器",
+             "这是一个免费的 Minecraft Java 版启动器。\n\n"
+             "接下来用 3 步带你上手：了解页面 → 选主题 → 创建账号。\n"
+             "随时可以点左下角「跳过教程」。"),
+            ("主要页面",
+             "启动：选版本、配内存、进游戏\n"
+             "模组：管理已装模组（支持中文翻译）\n"
+             "下载：版本 / 模组 / 资源包 / 光影 / 整合包 / 插件\n"
+             "开服：一键开 Paper/原版/Fabric 服，带面板\n"
+             "联机：陶瓦联机，房间码和 HMCL/PCL 互通\n"
+             "在线讨论：发帖、看别人配置"),
+            ("选择界面配色",
+             "默认是深灰（推荐）。也可以换成浅色，重启后生效。"),
+            ("创建账号",
+             "任选一种：\n"
+             "· 离线登录：随便填个玩家名就能玩\n"
+             "· 微软登录：正版账号，用链接登录（手机也能登）\n"
+             "· 第三方登录：LittleSkin 等，拖入账号文件"),
+            ("准备完成",
+             "配置已保存。点「启动游戏」开始玩吧！\n\n"
+             "以后想改设置，点右上角「设置」。"),
+        ]
+
+        def render():
+            i = state["step"]
+            head, txt = steps[i]
+            title.configure(text=head)
+            body.configure(text=txt)
+            for w in row.winfo_children():
+                if isinstance(w, ctk.CTkButton) and w.cget("text") != "跳过教程":
+                    w.destroy()
+            if i == 2:
+                ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
+                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (self.cfg.__setitem__("light", False), save_cfg(self.cfg), render())
+                              ).pack(side="right", padx=4)
+                ctk.CTkButton(row, text="浅色", width=90, height=32, corner_radius=8,
+                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (self.cfg.__setitem__("light", True), save_cfg(self.cfg), self._log("浅色主题将在重启后生效"), render())
+                              ).pack(side="right", padx=4)
+            elif i == 3:
+                ctk.CTkButton(row, text="离线登录", width=100, height=32, corner_radius=8,
+                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (self.cfg.__setitem__("acc_mode", "offline"), save_cfg(self.cfg), self._log("已选择离线登录"), render())
+                              ).pack(side="right", padx=4)
+                ctk.CTkButton(row, text="微软登录", width=100, height=32, corner_radius=8,
+                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (self.cfg.__setitem__("acc_mode", "msa"), save_cfg(self.cfg),
+                                               self._ms_login() if hasattr(self, "_ms_login") else None)
+                              ).pack(side="right", padx=4)
+                ctk.CTkButton(row, text="第三方", width=90, height=32, corner_radius=8,
+                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (self.cfg.__setitem__("acc_mode", "3rd"), save_cfg(self.cfg),
+                                               self._open_3rd_login() if hasattr(self, "_open_3rd_login") else None)
+                              ).pack(side="right", padx=4)
+            elif i == len(steps) - 1:
+                next_btn("启动游戏", lambda: (finish(), self._launch() if hasattr(self, "_launch") else None))
+            else:
+                next_btn("下一步", lambda: (state.__setitem__("step", min(i + 1, len(steps) - 1)), render()))
+            if i > 0:
+                ctk.CTkButton(row, text="上一步", width=90, height=30, corner_radius=8,
+                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda: (state.__setitem__("step", i - 1), render())
+                              ).pack(side="right", padx=8)
+
+        render()
+
     def _play_splash(self):
         """启动动画（splash.py：代码绘制 + 淡入淡出）"""
         try:
@@ -1033,7 +1148,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         logo_box.pack_propagate(False)
         ctk.CTkLabel(logo_box, text="CL", font=("Segoe UI", 20, "bold"),
                      text_color=ACCENT, height=22).pack()
-        ctk.CTkLabel(logo_box, text="Beta2.0.1", font=("Segoe UI", 8, "bold"),
+        ctk.CTkLabel(logo_box, text="Beta2.0.2", font=("Segoe UI", 8, "bold"),
                      text_color=ACCENT, height=12).pack()
 
         ctk.CTkLabel(top, text="实例", font=("Segoe UI", 12),
