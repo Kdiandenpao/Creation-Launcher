@@ -404,7 +404,14 @@ class Tooltip:
             pass
         # 再补一次（部分 DPI 下第一次定位会被忽略）
         try:
-            self.tip.after(20, lambda: self.tip.geometry(f"+{int(x)}+{int(y)}"))
+            _tip = self.tip
+            def _reposition():
+                try:
+                    if _tip is not None and _tip.winfo_exists():
+                        _tip.geometry(f"+{int(x)}+{int(y)}")
+                except Exception:
+                    pass
+            _tip.after(20, _reposition)
         except Exception:
             pass
 
@@ -7401,9 +7408,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         else:
             messagebox.showerror("打开失败", "无法打开微软商店，请手动搜索「Minecraft」")
 
+    def _gbar_reset(self):
+        """底部进度条恢复「就绪」"""
+        try:
+            self.gbar_lbl.configure(text="就绪", text_color=TEXT_DIM)
+            self.gbar_prog.set(0)
+            self.gbar_pct.configure(text="")
+            self.title("CL 创造启动器")
+        except Exception:
+            pass
+
     def _bedrock_boot_check(self):
-        """启动器启动时后台检查基岩版（底部进度条显示状态）"""
+        """启动器启动时后台检查基岩版（底部进度条显示状态，最多 8 秒）"""
+        if getattr(self, "_bedrock_checked", False):
+            return
+        self._bedrock_checked = True
         self._set_global_progress(text="正在检查基岩版更新…")
+        # 8 秒后不管结果如何都恢复"就绪"，避免卡在"检查"
+        self._ui(lambda: self.after(8000, self._gbar_reset))
         try:
             import bedrock as br
             info = br.check(log=lambda m: self._log(m))
@@ -7663,6 +7685,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             return
         self.dl_progress.set(0)
         self.go_btn.configure(state="disabled", text="下载中…")
+        self.dl_status.configure(text=f"正在开始下载 {mc}…", text_color="#E0A800")
+        self._set_global_progress(text=f"准备下载 {mc}")
         self._dl_write(f"=== 开始：{mc} / {loader} {lver if loader != '原版' else ''} ===")
 
         def prog(done, total, text):

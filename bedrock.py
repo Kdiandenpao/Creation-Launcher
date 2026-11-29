@@ -34,7 +34,7 @@ def installed_version():
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps],
-            capture_output=True, text=True, timeout=25,
+            capture_output=True, text=True, timeout=8,
             creationflags=_no_window())
         v = (out.stdout or "").strip().splitlines()
         return v[0].strip() if v and v[0].strip() else None
@@ -48,7 +48,7 @@ def install_location():
     try:
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps],
-            capture_output=True, text=True, timeout=25,
+            capture_output=True, text=True, timeout=8,
             creationflags=_no_window())
         loc = (out.stdout or "").strip().splitlines()
         return loc[0].strip() if loc and loc[0].strip() else None
@@ -56,7 +56,7 @@ def install_location():
         return None
 
 
-def store_info(timeout=15):
+def store_info(timeout=6):
     """查微软商店的最近更新日期与体积：{'updated': '2026-11-25', 'size_mb': 1990.5}"""
     try:
         req = urllib.request.Request(STORE_API, headers=UA)
