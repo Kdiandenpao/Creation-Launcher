@@ -2087,6 +2087,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                install_text="一键安装", emoji="📦",
                                status=self.mp_status, kind_hint="整合包")
         self._mp_rows = rows
+        self._start_mod_icons(rows, tag="mpicon")
 
     def _install_mrpack(self, src, name):
         """安装本地 .mrpack（导入本地整合包时调用）"""
@@ -4576,9 +4577,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.mod_q.put(("mstatus", f"❌ {e}", DANGER))
         threading.Thread(target=work, daemon=True).start()
 
-    def _start_mod_icons(self):
-        """后台下载模组图标"""
-        rows = list(getattr(self, "_mod_rows", []))
+    def _start_mod_icons(self, rows=None, tag="icon"):
+        """后台下载图标（模组/整合包/资源包通用）"""
+        rows = list(rows if rows is not None else getattr(self, "_mod_rows", []))
         if not rows:
             return
         import tempfile
@@ -4592,7 +4593,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 if not p.exists():
                     if not auth_ms.download_image(url, p):
                         return
-                self.mod_q.put(("icon", idx, str(p)))
+                self.mod_q.put((tag, idx, str(p)))
             except Exception:
                 pass
 
@@ -4666,6 +4667,19 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                             dlbl.configure(text=d_cn)
                         self.ms_status.configure(text=f"翻译中… {idx + 1}/{total}",
                                                  text_color="#E0A800")
+                elif kind == "mpicon":
+                    _, idx, path = item
+                    rows = getattr(self, "_mp_rows", [])
+                    if idx < len(rows):
+                        try:
+                            from PIL import Image
+                            im = Image.open(path).convert("RGBA")
+                            img = ctk.CTkImage(light_image=im, dark_image=im, size=(44, 44))
+                            rows[idx][3].configure(image=img, text="")
+                            rows[idx][3]._img = img
+                            self._keep_img(img)
+                        except Exception:
+                            pass
                 elif kind == "icon":
                     _, idx, path = item
                     rows = getattr(self, "_mod_rows", [])
@@ -6729,6 +6743,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
     def _pick(self, name):
         self.selected = name
+        # 同步「下载到」目标（切换版本后新下载自动装到新版本）
+        try:
+            if hasattr(self, "ms_target"):
+                want = f"游戏版本 {name}"
+                vals = list(self.ms_target.cget("values") or [])
+                if want not in vals:
+                    vals.insert(0, want)
+                    self.ms_target.configure(values=vals)
+                self.ms_target.set(want)
+        except Exception:
+            pass
         for b in self.ver_buttons:
             b.configure(fg_color=ACCENT if b.cget("text") == name else "transparent")
         self.title_lbl.configure(text=name)
