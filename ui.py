@@ -1003,7 +1003,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             import importlib
             import splash as _splash_mod
             importlib.reload(_splash_mod)
-            self._splash_obj = _splash_mod.Splash(self)
+            self._splash_obj = _splash_mod.Splash(self, light=self._is_light())
             return self._splash_obj.win
         except Exception as e:
             try:
