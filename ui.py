@@ -1325,7 +1325,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
             if cards:
                 r, c = idx // 2, idx % 2
-                card = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=10)
+                card = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=10,
+                                    border_width=1, border_color="#2A2F3D")
                 card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
 
                 top = ctk.CTkFrame(card, fg_color="transparent")
@@ -1360,7 +1361,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               command=lambda it=item: install_cb(it)
                               ).pack(side="right")
             else:
-                row = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=8)
+                row = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=8,
+                                   border_width=1, border_color="#2A2F3D")
                 row.pack(fill="x", padx=4, pady=2)
                 ilbl = ctk.CTkLabel(row, text=emoji, width=44, height=44,
                                     fg_color=BG_CARD, corner_radius=8,
@@ -1991,8 +1993,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _build_room_tab(self):
-        outer = ctk.CTkScrollableFrame(self.tab_room, fg_color="transparent")
-        outer.pack(fill="both", expand=True)
+        # 外层用普通 Frame：分页自己撑开，避免"只显示一半"
+        outer = ctk.CTkFrame(self.tab_room, fg_color="transparent")
+        outer.pack(fill="both", expand=True, padx=6, pady=4)
         p = outer
 
         # ---- 正版验证 ----
@@ -2020,7 +2023,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                    segmented_button_selected_color=ACCENT,
                                    segmented_button_fg_color=BG_CARD,
                                    segmented_button_unselected_color=BG_CARD)
-        room_tabs.pack(fill="both", expand=True, pady=(2, 6))
+        room_tabs.pack(fill="both", expand=True, pady=(2, 4))
         tab_tc = room_tabs.add("陶瓦联机")
         tab_rsl = room_tabs.add("红石联机")
         tab_direct = room_tabs.add("直连房间")
@@ -2094,6 +2097,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       fg_color=BG_BTN, hover_color="#3A1D1F", text_color=DANGER,
                       font=("Microsoft YaHei", 10),
                       command=self._tc_stop).pack(side="left", padx=8)
+
+        p = _p_rsl
 
         # ---- 红石联机（模组）----
         rsl_card = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
