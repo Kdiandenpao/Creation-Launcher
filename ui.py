@@ -457,6 +457,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(1200, lambda: threading.Thread(target=self._bedrock_boot_check, daemon=True).start())
+        self.after(600, self._init_taskbar)
 
         core.MODE = "msa" if self.cfg.get("mode") == "正版" else "offline"
         core.ISOLATION = self.cfg.get("isolation", "all")
@@ -6877,6 +6878,34 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 pass
         self.after(2500, reset)
 
+    def _init_taskbar(self):
+        """初始化任务栏进度条（PCL 同款）"""
+        try:
+            import taskbar_progress as tb
+            hwnd = tb.taskbar_hwnd(self)
+            self._tb = tb.TaskbarProgress(hwnd)
+            if self._tb.available:
+                self._log("任务栏进度条已启用")
+            else:
+                self._log(f"任务栏进度不可用：{self._tb.error_text}")
+        except Exception as e:
+            self._tb = None
+            self._log(f"任务栏进度初始化失败：{e}")
+
+    def _tb_set(self, frac):
+        """更新任务栏进度（0~1；1 表示完成并清除）"""
+        try:
+            if not getattr(self, "_tb", None) or not self._tb.available:
+                return
+            if frac is None:
+                self._tb.indeterminate()
+            elif frac >= 0.999:
+                self._tb.clear()
+            else:
+                self._tb.set(frac)
+        except Exception:
+            pass
+
     def _set_global_progress(self, frac=None, text=None, done=None, total=None):
         """底部总进度条 + 悬浮小球（线程安全）"""
         def apply():
@@ -6893,6 +6922,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             except Exception:
                 pass
         self._ui(apply)
+        # 任务栏进度（小横杠变进度条）
+        if frac is not None:
+            self._ui(lambda: self._tb_set(frac))
         # 悬浮球
         try:
             if frac is not None:
