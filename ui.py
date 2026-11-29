@@ -1425,6 +1425,29 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             it["meta"] = " · ".join(bits)
         return items
 
+    def _list_loading(self, container):
+        """列表加载中：显示一个来回滑动的进度条，并让任务栏小横杠也来回滑"""
+        try:
+            for w in container.winfo_children():
+                w.destroy()
+            import tkinter.ttk as ttk
+            bar = ttk.Progressbar(container, mode="indeterminate", length=260)
+            bar.pack(pady=26)
+            bar.start(12)
+            container._loadbar = bar
+        except Exception:
+            pass
+        self._set_global_progress(frac=None, text="正在加载…")
+
+    def _stop_list_loading(self, container=None):
+        try:
+            bar = getattr(container, "_loadbar", None)
+            if bar is not None:
+                bar.stop()
+                bar.destroy()
+        except Exception:
+            pass
+
     def _dl_is_cards(self):
         return (self.cfg.get("dl_view") or "list") == "cards"
 
@@ -2043,8 +2066,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self.mp_status.configure(text=f"正在加载「{label}」整合包…", text_color="#E0A800")
         except Exception:
             return
-        for w in self.mp_list.winfo_children():
-            w.destroy()
+        try:
+            self._list_loading(self.mp_list)
+        except Exception:
+            pass
         self._ensure_mod_drain()
 
         def work():
@@ -2089,6 +2114,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _show_mp_results(self, res):
+        self._stop_list_loading(self.mp_list)
+        self._set_global_progress(frac=1.0, text="加载完成")
         rows = self._dl_render(self.mp_list, res,
                                install_cb=self._mp_install,
                                install_text="一键安装", emoji="📦",
@@ -4099,6 +4126,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
     def _mod_search(self):
         q = self.ms_query.get().strip()
+        try:
+            self._list_loading(self.ms_list)
+        except Exception:
+            pass
         if not q:
             self.ms_status.configure(text="先输入要搜的模组名", text_color="#E0A800")
             return
@@ -4774,6 +4805,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.after(140, self._drain_mod)
 
     def _show_mod_results(self, res):
+        self._stop_list_loading(self.ms_list)
+        self._set_global_progress(frac=1.0, text="加载完成")
         rows = self._dl_render(self.ms_list, res,
                                install_cb=self._mod_install,
                                install_text="安装", emoji="🧩",
