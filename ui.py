@@ -345,13 +345,13 @@ class Tooltip:
             self._job = None
 
     def _show(self):
+
         if self.tip or not self.text:
             return
         self.tip = tk.Toplevel(self.widget)
         self.tip.wm_overrideredirect(True)
         try:
-            self.tip.configure(background=BG_CARD)   # 防止默认白底露出"白条"
-            self.tip.attributes("-topmost", True)    # 保证提示盖在窗口之上
+            self.tip.configure(background=BG_CARD)
         except Exception:
             pass
         lbl = tk.Label(self.tip, text=self.text, justify="left",
@@ -359,29 +359,39 @@ class Tooltip:
                        relief="flat", borderwidth=0, padx=16, pady=12,
                        font=("Microsoft YaHei", 11), wraplength=460)
         lbl.pack()
-        self.tip.update_idletasks()
-        tw, th = max(lbl.winfo_reqwidth() + 14, 120), lbl.winfo_reqheight() + 14
 
-        wx = self.widget.winfo_rootx()
-        wy = self.widget.winfo_rooty()
-        wh = self.widget.winfo_height()
+        # 先把窗口按内容真正映射出来，再只给位置（不给尺寸）
+        # → 窗口管理器按内容算大小，不会裁字
+        try:
+            self.tip.update()
+            self.tip.update_idletasks()
+        except Exception:
+            pass
+        tw, th = lbl.winfo_reqwidth(), lbl.winfo_reqheight()
+
+        try:
+            wx = self.widget.winfo_rootx()
+            wy = self.widget.winfo_rooty()
+            wh = self.widget.winfo_height()
+        except Exception:
+            wx, wy, wh = 100, 100, 30
         sw = self.tip.winfo_screenwidth()
         sh = self.tip.winfo_screenheight()
 
         x = wx + 12
         y = wy + wh + 6
-        if y + th > sh - 10:          # 下方放不下 → 翻到上方
+        if y + th > sh - 10:
             y = wy - th - 6
         if y < 10:
             y = 10
-        if x + tw > sw - 10:          # 右边超出 → 贴右边
+        if x + tw > sw - 10:
             x = sw - tw - 10
         if x < 10:
             x = 10
-        # 同时指定尺寸，避免高 DPI 下文字被裁掉
-        self.tip.wm_geometry(f"{int(tw)}x{int(th)}+{int(x)}+{int(y)}")
-        self.tip.update_idletasks()
+
+        self.tip.geometry(f"+{int(x)}+{int(y)}")
         try:
+            self.tip.attributes("-topmost", True)
             self.tip.lift()
         except Exception:
             pass
