@@ -4286,7 +4286,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             else:
                 dep_lbl.configure(text="")
 
-            for v in rows[:60]:
+            for v in rows[:300]:
                 r = ctk.CTkFrame(box, fg_color=BG_CARD, corner_radius=8,
                                  border_width=1, border_color="#2A2F3D")
                 r.pack(fill="x", padx=4, pady=3)
@@ -4321,8 +4321,25 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ld_seg.configure(command=on_ld)
 
         def load():
+            # 当前实例的 MC 版本与加载器（用于默认筛选，方便 Sodium+Iris 搭配）
+            want_mc, want_ld = "", ""
             try:
-                vs = modsrc.versions(item["id"])
+                cur = getattr(self, "selected", "") or ""
+                vdir = Path(core.MC_DIR) / "versions" / cur
+                info2 = loaders.detect_loader(vdir)
+                want_mc = info2.get("mc") or ""
+                want_ld = self.LOADER_CN.get((info2.get("loader") or "").lower(), "")
+            except Exception:
+                pass
+            try:
+                cache = getattr(self, "_ver_cache", None)
+                if cache is None:
+                    cache = self._ver_cache = {}
+                if item["id"] in cache:
+                    vs = cache[item["id"]]
+                else:
+                    vs = modsrc.versions(item["id"])
+                    cache[item["id"]] = vs
             except Exception:
                 vs = []
             dep_ids = []
@@ -4361,8 +4378,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                             vers.append(g)
                 vers.sort(key=self._ver_key, reverse=True)
                 mc_box.configure(values=["不限"] + vers)
-                mc_box.set(vers[0] if vers else "不限")
-                state["mc"] = vers[0] if vers else ""
+                pick = want_mc if want_mc in vers else (vers[0] if vers else "不限")
+                mc_box.set(pick)
+                state["mc"] = "" if pick == "不限" else pick
                 lds = []
                 for v in vs:
                     for x in v["loaders"]:
@@ -4370,8 +4388,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                         if cn not in lds:
                             lds.append(cn)
                 ld_seg.configure(values=["全部"] + lds)
-                ld_seg.set("全部")
-                state["ld"] = "全部"
+                pick_ld = want_ld if want_ld in lds else "全部"
+                ld_seg.set(pick_ld)
+                state["ld"] = pick_ld
                 render()
 
             self._ui(apply)
