@@ -4814,6 +4814,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 core.MC_DIR = Path(i["path"])
                 save_cfg(self.cfg)
                 self._refresh_versions()
+                self._refresh_target_lbl()
                 return
 
     def _create_instance(self):
@@ -7185,6 +7186,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                     text_color="#E5484D", wraplength=330)
         self.of_warn.pack(fill="x", padx=14)
 
+        self.dl_target_lbl = ctk.CTkLabel(
+            right, text=self._target_text(), anchor="w", justify="left",
+            wraplength=330, font=("Microsoft YaHei", 9), text_color="#7C8AA5")
+        self.dl_target_lbl.pack(fill="x", padx=14, pady=(0, 2))
+
         self.dl_progress = ctk.CTkProgressBar(right, height=10, corner_radius=5,
                                               progress_color=ACCENT)
         self.dl_progress.pack(fill="x", padx=14, pady=(8, 6))
@@ -7699,12 +7705,33 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _target_text(self):
+        try:
+            p = str(core.MC_DIR)
+            idx = p.rstrip("\\").split("\\")[-1] or p
+            return f"下载到当前实例：{idx}  （{p}）"
+        except Exception:
+            return "下载到当前实例"
+
+    def _refresh_target_lbl(self):
+        try:
+            if hasattr(self, "dl_target_lbl"):
+                self.dl_target_lbl.configure(text=self._target_text())
+        except Exception:
+            pass
+
     def _install_done(self, ok, mc):
         self.go_btn.configure(state="normal", text="开始下载")
         if ok:
             self.dl_progress.set(1)
-            self.dl_status.configure(text=f"✅ {mc} 准备完成，去「启动」页选择", text_color=OK)
+            self.dl_status.configure(text=f"✅ {mc} 准备完成（已装到当前实例）", text_color=OK)
             self._refresh_versions()
+            # 自动选中刚装好的版本
+            try:
+                self._pick(mc)
+            except Exception:
+                pass
+            self._refresh_target_lbl()
         else:
             self.dl_status.configure(text="❌ 未完成，看右侧日志", text_color=DANGER)
 
