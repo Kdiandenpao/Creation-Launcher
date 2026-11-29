@@ -2188,10 +2188,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       ).pack(side="right")
 
         ctk.CTkLabel(rsl_card, anchor="w", justify="left", wraplength=780,
-                     text="专为 Minecraft Java 版开发的联机模组：无需端口转发、无需公网 IP、"
+                     text="专为 Minecraft Java 版开发的联机模组：无需端口转发、无需公网 IP，"
                           "正版离线都能连。\n用法：装好后进游戏 → ESC →「对局域网开放」→ 自动创建隧道 → "
-                          "复制地址发朋友。\n官方支持 1.20.1 ~ 1.21.11（Fabric / NeoForge）；"
-                          "目前 Modrinth 上只有 1.20.1 Fabric 可一键装。",
+                          "复制地址发朋友。\n⚠️ 作者已于 7 月停止更新，联机服务端接口（shithub.site）现已不可用；"
+                          "目前仅 1.20.1 + Fabric 有文件，建议优先用上面的「陶瓦联机」。",
                      font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
 
