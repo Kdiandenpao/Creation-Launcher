@@ -1159,6 +1159,13 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       corner_radius=8, fg_color="#2E7D5B", hover_color="#256B4D",
                       font=("Microsoft YaHei", 11), text_color="#E8F5EE",
                       command=self._launch_bedrock).pack(side="left")
+        bed_upd = ctk.CTkButton(bed_row, text="更新基岩版", width=96, height=30,
+                                corner_radius=8, fg_color=BG_BTN,
+                                hover_color=BG_BTN_HOVER,
+                                font=("Microsoft YaHei", 10),
+                                command=self._bedrock_update)
+        bed_upd.pack(side="left", padx=(8, 0))
+        tip(bed_upd, "打开微软商店的「库 → 更新」页面\n基岩版只能由商店更新")
         self._bed_tip = ctk.CTkLabel(bed_row, text="只需要微软账号，不需要正版游戏",
                                      anchor="w", font=("Microsoft YaHei", 9),
                                      text_color=TEXT_DIM)
@@ -6809,6 +6816,34 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     f"{msg}\n\n可以试试：\n"
                     "1. 打开商店 → 库 → 更新一次基岩版\n"
                     "2. 或在商店里手动打开一次游戏")
+
+    def _bedrock_update(self):
+        """一键跳转微软商店的更新页"""
+        try:
+            import bedrock as br
+        except Exception as e:
+            messagebox.showerror("模块缺失", str(e))
+            return
+        info = br.check(log=lambda m: self._log(m))
+        if not info.get("installed"):
+            if messagebox.askyesno(
+                    "还没有安装基岩版",
+                    "这台电脑上没检测到基岩版。\n\n"
+                    "要打开商店的安装页面吗？（只需微软账号）"):
+                br.open_store()
+            return
+        ok = br.open_store(updates=True)
+        if ok:
+            self._log("已打开微软商店 → 库 → 获取更新")
+            self._set_global_progress(frac=1.0, text="已打开商店更新页")
+            messagebox.showinfo(
+                "已打开商店更新页",
+                f"当前基岩版：{info.get('version')}\n"
+                f"商店最近更新：{info.get('store_updated') or '未知'}\n\n"
+                "在商店里点「获取更新」即可。\n"
+                "基岩版由微软商店负责更新，启动器不能代替它。")
+        else:
+            messagebox.showerror("打开失败", "无法打开微软商店，请手动搜索「Minecraft」")
 
     def _bedrock_boot_check(self):
         """启动器启动时后台检查基岩版（底部进度条显示状态）"""
