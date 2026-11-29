@@ -352,10 +352,10 @@ class Tooltip:
         lbl = tk.Label(self.tip, text=self.text, justify="left",
                        background=BG_BTN, foreground=TEXT_STRONG,
                        relief="flat", borderwidth=0, padx=16, pady=12,
-                       font=("Microsoft YaHei", 11), wraplength=420)
+                       font=("Microsoft YaHei", 11), wraplength=460)
         lbl.pack()
         self.tip.update_idletasks()
-        tw, th = lbl.winfo_reqwidth(), lbl.winfo_reqheight()
+        tw, th = lbl.winfo_reqwidth() + 4, lbl.winfo_reqheight() + 4
 
         wx = self.widget.winfo_rootx()
         wy = self.widget.winfo_rooty()
@@ -373,7 +373,8 @@ class Tooltip:
             x = sw - tw - 10
         if x < 10:
             x = 10
-        self.tip.wm_geometry(f"+{int(x)}+{int(y)}")
+        # 同时指定尺寸，避免高 DPI 下文字被裁掉
+        self.tip.wm_geometry(f"{int(tw)}x{int(th)}+{int(x)}+{int(y)}")
 
     def _hide(self, _=None):
         self._cancel()
@@ -6876,7 +6877,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.gbar_pct.configure(text="")
             except Exception:
                 pass
-        self.after(2500, reset)
+        self._ui(lambda: self.after(2500, reset))
 
     def _init_taskbar(self):
         """初始化任务栏进度条（PCL 同款）"""
