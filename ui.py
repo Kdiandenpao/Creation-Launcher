@@ -932,11 +932,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       border_color="#2E3448", font=("Segoe UI", 12),
                       command=self._add_instance).pack(side="left", padx=3)
 
-        ctk.CTkButton(top, text="基岩版", width=76, height=32, corner_radius=8,
-                      fg_color="#2E7D5B", hover_color="#256B4D",
-                      font=("Microsoft YaHei", 12), text_color="#E8F5EE",
-                      command=self._launch_bedrock).pack(side="left", padx=4)
-
         ctk.CTkButton(top, text="浏览器", width=80, height=32, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Segoe UI", 12),
@@ -1156,6 +1151,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                         fg_color=ACCENT, hover_color=ACCENT_HOVER,
                                         command=self._launch)
         self.launch_btn.pack(fill="x", pady=(0, 8))
+
+        bed_row = ctk.CTkFrame(p, fg_color="transparent")
+        bed_row.pack(fill="x", pady=(6, 0))
+        ctk.CTkButton(bed_row, text="启动基岩版（商店版）", width=170, height=30,
+                      corner_radius=8, fg_color="#2E7D5B", hover_color="#256B4D",
+                      font=("Microsoft YaHei", 11), text_color="#E8F5EE",
+                      command=self._launch_bedrock).pack(side="left")
+        ctk.CTkLabel(bed_row, text="只需微软账号，不需要 Java 版",
+                     anchor="w", font=("Microsoft YaHei", 9),
+                     text_color=TEXT_DIM).pack(side="left", padx=8)
 
         self.status = ctk.CTkLabel(p, text="", anchor="w", font=("Segoe UI", 11),
                                    text_color=TEXT_DIM)
