@@ -143,11 +143,11 @@ def _child_cmd(arg):
 ACCENT = "#4C8DFF"
 
 # 背景调色板（默认深色）
-BG_MAIN = "#12141A"    # 窗口底
-BG_CARD = "#181B23"    # 卡片
-BG_INPUT = "#0D0F14"   # 输入框/日志底
-BG_BTN = "#232838"     # 普通按钮
-BG_BTN_HOVER = "#2E3448"
+BG_MAIN = BG_INPUT    # 窗口底
+BG_CARD = BG_CARD    # 卡片
+BG_INPUT = BG_INPUT   # 输入框/日志底
+BG_BTN = BG_BTN     # 普通按钮
+BG_BTN_HOVER = BG_BTN
 
 # 文字色（浅色底时自动反转）
 TEXT_MAIN = "#E5E7EB"    # 主要文字
@@ -157,8 +157,8 @@ TEXT_DIM = "#6B7280"     # 提示
 TEXT_FAINT = "#5B6472"   # 很淡
 
 BG_PRESETS = {
-    "深灰（默认）": ("#12141A", "#181B23", "#0D0F14", "#232838", "#2E3448"),
-    "纯黑":         ("#0A0A0A", "#141414", "#000000", "#1E1E1E", "#2A2A2A"),
+    "深灰（默认）": (BG_INPUT, BG_CARD, BG_INPUT, BG_BTN, BG_BTN),
+    "纯黑":         ("#0A0A0A", "#141414", "#000000", "#1E1E1E", BG_INPUT),
     "深蓝":         ("#0F1626", "#16203A", "#0A0F1A", "#1E2A44", "#2A3A5C"),
     "深紫":         ("#16101F", "#211830", "#100B16", "#2A1F3D", "#382A4E"),
     "深绿":         ("#0E1712", "#16241C", "#09120D", "#1F3129", "#2A4237"),
@@ -216,7 +216,7 @@ def _apply_light_defaults():
                     if "fg_color" in w:
                         w["fg_color"] = [BG_INPUT, BG_INPUT]
                     if "border_color" in w:
-                        w["border_color"] = ["#C9CED6", "#2E3448"]
+                        w["border_color"] = ["#C9CED6", BG_BTN]
                 if "button_color" in w:
                     w["button_color"] = [BG_BTN, BG_BTN]
                 if "button_hover_color" in w:
@@ -1038,8 +1038,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       command=self._create_instance).pack(side="left", padx=(6, 3))
 
         ctk.CTkButton(top, text="＋ 添加已有 .minecraft", width=150, height=32, corner_radius=8,
-                      fg_color="transparent", hover_color="#232838", border_width=1,
-                      border_color="#2E3448", font=("Segoe UI", 12),
+                      fg_color="transparent", hover_color=BG_BTN, border_width=1,
+                      border_color=BG_BTN, font=("Segoe UI", 12),
                       command=self._add_instance).pack(side="left", padx=3)
 
         ctk.CTkButton(top, text="浏览器", width=80, height=32, corner_radius=8,
@@ -1052,7 +1052,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       command=self._open_settings).pack(side="left", padx=4)
 
         ctk.CTkButton(top, text="打开目录", width=90, height=32, corner_radius=8,
-                      fg_color="transparent", hover_color="#232838",
+                      fg_color="transparent", hover_color=BG_BTN,
                       font=("Segoe UI", 12), text_color=TEXT_DIM,
                       command=self._open_mcdir).pack(side="left")
 
@@ -1068,7 +1068,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.list_frame.pack(fill="both", expand=True, padx=8)
 
         ctk.CTkButton(side, text="打开日志文件夹", height=30, corner_radius=8,
-                      fg_color="transparent", hover_color="#232838",
+                      fg_color="transparent", hover_color=BG_BTN,
                       font=("Segoe UI", 11), text_color=TEXT_DIM,
                       command=self._open_logs).pack(fill="x", padx=12, pady=10)
 
@@ -1192,7 +1192,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                      fg_color=BG_CARD,
                                      selected_color=ACCENT,
                                      selected_hover_color=ACCENT_HOVER,
-                                     unselected_color="#232838",
+                                     unselected_color=BG_BTN,
                                      unselected_hover_color=BG_BTN_HOVER,
                                      text_color=TEXT_STRONG,
                                      text_color_disabled=TEXT_DIM,
@@ -1541,7 +1541,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             if cards:
                 r, c = idx // 2, idx % 2
                 card = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=10,
-                                    border_width=1, border_color="#2A2F3D")
+                                    border_width=1, border_color=BG_BTN)
                 card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
 
                 top = ctk.CTkFrame(card, fg_color="transparent")
@@ -1581,7 +1581,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               ).pack(side="right")
             else:
                 row = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=8,
-                                   border_width=1, border_color="#2A2F3D")
+                                   border_width=1, border_color=BG_BTN)
                 row.pack(fill="x", padx=4, pady=2)
                 ilbl = ctk.CTkLabel(row, text=emoji, width=44, height=44,
                                     fg_color=BG_CARD, corner_radius=8,
@@ -4385,7 +4385,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
             for v in rows[:300]:
                 r = ctk.CTkFrame(box, fg_color=BG_CARD, corner_radius=8,
-                                 border_width=1, border_color="#2A2F3D")
+                                 border_width=1, border_color=BG_BTN)
                 r.pack(fill="x", padx=4, pady=3)
                 left = ctk.CTkFrame(r, fg_color="transparent")
                 left.pack(side="left", fill="x", expand=True, padx=10, pady=6)
@@ -6997,7 +6997,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.launch_btn.configure(state="normal")
         for v in self.versions:
             b = ctk.CTkButton(self.list_frame, text=v, anchor="w", height=32, corner_radius=8,
-                              fg_color="transparent", hover_color="#232838",
+                              fg_color="transparent", hover_color=BG_BTN,
                               font=("Segoe UI", 12), command=lambda n=v: self._pick(n))
             b.pack(fill="x", pady=2)
             self.ver_buttons.append(b)
@@ -9180,7 +9180,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             is_cur = (getattr(self, "current_srv_dir", None)
                       and Path(self.current_srv_dir) == d)
             row = ctk.CTkFrame(self.srv_list,
-                               fg_color=ACCENT_SOFT if is_cur else "#181B23",
+                               fg_color=ACCENT_SOFT if is_cur else BG_CARD,
                                corner_radius=8)
             row.pack(fill="x", padx=4, pady=3)
 
