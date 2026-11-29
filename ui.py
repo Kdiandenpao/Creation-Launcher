@@ -5898,6 +5898,110 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_DIM).pack(fill="x", padx=20)
 
     def _ms_login(self):
+        """微软登录：默认用链接登录（设备码），也可切浏览器登录"""
+        method = (self.cfg.get("ms_login") or "link")
+        if method == "browser":
+            return self._ms_login_browser()
+
+        win = ctk.CTkToplevel(self)
+        win.title("微软登录")
+        win.geometry("400x220")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+        ctk.CTkLabel(win, text="选择登录方式", font=("Microsoft YaHei", 15, "bold"),
+                     text_color=TEXT_STRONG).pack(pady=(18, 6))
+        ctk.CTkLabel(win, text="链接登录：显示一个代码，去网页输入即可（手机也行）\n"
+                              "浏览器登录：弹出内嵌网页，在里面输账号",
+                     font=("Microsoft YaHei", 10), text_color=TEXT_DIM,
+                     justify="center").pack()
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(pady=18)
+
+        def go_link():
+            win.destroy()
+            self._ms_login_link()
+
+        def go_browser():
+            win.destroy()
+            self._ms_login_browser()
+
+        ctk.CTkButton(row, text="链接登录（推荐）", width=150, height=36,
+                      corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=go_link).pack(side="left", padx=6)
+        ctk.CTkButton(row, text="浏览器登录", width=120, height=36,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 11),
+                      command=go_browser).pack(side="left", padx=6)
+
+    def _ms_login_link(self):
+        """设备码登录：显示代码 + 打开微软链接，后台轮询"""
+        self.acc_lbl.configure(text="正在获取登录代码…", text_color="#E0A800")
+        win = ctk.CTkToplevel(self)
+        win.title("链接登录")
+        win.geometry("440x230")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        code_lbl = ctk.CTkLabel(win, text="…", font=("Consolas", 26, "bold"),
+                                text_color=ACCENT)
+        code_lbl.pack(pady=(22, 6))
+        tip = ctk.CTkLabel(win, text="正在连接微软…", font=("Microsoft YaHei", 10),
+                           text_color=TEXT_DIM, justify="center")
+        tip.pack()
+        btn_row = ctk.CTkFrame(win, fg_color="transparent")
+        btn_row.pack(pady=14)
+        state = {"code": "", "uri": ""}
+
+        def copy_code():
+            self.clipboard_clear()
+            self.clipboard_append(state["code"])
+            tip.configure(text="代码已复制，去网页粘贴即可")
+
+        def open_page():
+            import webbrowser
+            webbrowser.open(state["uri"] or "https://microsoft.com/link")
+
+        ctk.CTkButton(btn_row, text="复制代码", width=110, height=32, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10), command=copy_code).pack(side="left", padx=5)
+        ctk.CTkButton(btn_row, text="打开链接", width=110, height=32, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 10, "bold"), command=open_page).pack(side="left", padx=5)
+
+        def on_code(code, uri):
+            state["code"] = code
+            state["uri"] = uri
+            self._ui(lambda: code_lbl.configure(text=code))
+            self._ui(lambda: tip.configure(text=f"在浏览器打开 {uri} 输入上面的代码"))
+            try:
+                import webbrowser
+                webbrowser.open(uri)
+            except Exception:
+                pass
+
+        def work():
+            try:
+                import auth_ms
+                info = auth_ms.login(log=lambda m: self._log(m),
+                                     on_code=on_code,
+                                     open_url=None)
+                import json
+                from pathlib import Path as _P
+                (_P(str(apppaths.app_dir())) / "account_msa.json").write_text(
+                    json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+                self._log(f"链接登录成功：{info.get('name')}")
+                self._ui(win.destroy)
+                self._ui(self._refresh_account)
+                self._ui(lambda: messagebox.showinfo("登录成功",
+                                                    f"已登录：{info.get('name')}"))
+            except Exception as e:
+                self._ui(lambda: tip.configure(text=f"登录失败：{e}", text_color=DANGER))
+                self._log(f"链接登录失败：{e}")
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ms_login_browser(self):
         import subprocess
         pyw = _child_python()
         self.acc_lbl.configure(text="登录窗口已打开，请在里面完成…", text_color=TEXT_DIM)
@@ -6265,6 +6369,22 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     pass
         dlv_seg.configure(command=_save_dlv)
         dlv_seg.pack(fill="x", padx=16, pady=(0, 10))
+
+        ctk.CTkLabel(ui_box, text="微软登录方式", anchor="w",
+                     font=("Microsoft YaHei", 11),
+                     text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(10, 2))
+        _msv = ctk.StringVar(value=("浏览器登录" if self.cfg.get("ms_login") == "browser" else "链接登录"))
+        msv_seg = ctk.CTkSegmentedButton(
+            ui_box, values=["链接登录", "浏览器登录"], variable=_msv,
+            height=30, font=("Microsoft YaHei", 10),
+            selected_color=ACCENT, selected_hover_color=ACCENT_HOVER)
+
+        def _save_msv(v):
+            self.cfg["ms_login"] = ("browser" if v == "浏览器登录" else "link")
+            save_cfg(self.cfg)
+            self._log(f"微软登录方式：{v}")
+        msv_seg.configure(command=_save_msv)
+        msv_seg.pack(fill="x", padx=16, pady=(0, 10))
 
         # ---- 关于 / 支持作者 ----
         about_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
