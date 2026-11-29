@@ -305,10 +305,24 @@ def open_gui(exe: Path):
     subprocess.Popen([str(exe)], cwd=str(Path(exe).parent), env=_proxy_env(),
                      creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
 
-    # 8 秒后还原系统代理（够它发起请求，坏处是安装中段可能断）
+    # 代理保持到 Horizon 退出（安装 26.3 可能要好几分钟）
     if backup:
         def restore():
-            _t.sleep(8)
+            # 等 Horizon 主进程结束（最多 2 小时）
+            _t.sleep(5)
+            import psutil
+            for _ in range(7200):
+                alive = False
+                try:
+                    for proc in psutil.process_iter(["name", "exe"]):
+                        if (proc.info.get("exe") or "").lower() == str(exe).lower():
+                            alive = True
+                            break
+                except Exception:
+                    pass
+                if not alive:
+                    break
+                _t.sleep(1)
             try:
                 import winreg
                 key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
