@@ -1290,38 +1290,121 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.mod_q.put(("pack_status", kind, f"❌ 搜索失败：{e}", DANGER))
         threading.Thread(target=work, daemon=True).start()
 
+    def _dl_is_cards(self):
+        return (self.cfg.get("dl_view") or "list") == "cards"
+
+    def _dl_clear(self, container):
+        for w in container.winfo_children():
+            w.destroy()
+
+    def _dl_render(self, container, res, install_cb, install_text="安装",
+                   emoji="🧩", status=None, kind_hint=""):
+        """
+        通用结果渲染：按设置渲染成 列表 或 卡片。
+        返回 [(标题label, 描述label, item, 图标label), ...] 便于后续回填图标/翻译。
+        """
+        self._dl_clear(container)
+        out = []
+        if not res:
+            if status:
+                status.configure(text="没搜到，换个关键词试试", text_color="#E0A800")
+            return out
+
+        cards = self._dl_is_cards()
+        if cards:
+            try:
+                container.grid_columnconfigure(0, weight=1)
+                container.grid_columnconfigure(1, weight=1)
+            except Exception:
+                pass
+
+        for idx, item in enumerate(res):
+            dl = item.get("downloads", 0)
+            dl_txt = (f"下载 {dl/1000000:.1f}M" if dl >= 1000000
+                      else f"下载 {dl//1000}K" if dl >= 1000 else f"下载 {dl}")
+
+            if cards:
+                r, c = idx // 2, idx % 2
+                card = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=10)
+                card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
+
+                top = ctk.CTkFrame(card, fg_color="transparent")
+                top.pack(fill="x", padx=10, pady=(10, 2))
+                ilbl = ctk.CTkLabel(top, text=emoji, width=52, height=52,
+                                    fg_color=BG_CARD, corner_radius=10,
+                                    font=("Segoe UI Emoji", 18))
+                ilbl.pack(side="left", padx=(0, 10))
+
+                mid = ctk.CTkFrame(top, fg_color="transparent")
+                mid.pack(side="left", fill="both", expand=True)
+                tlbl = ctk.CTkLabel(mid, text=item["title"], anchor="w",
+                                    font=("Microsoft YaHei", 13, "bold"),
+                                    text_color=TEXT_MAIN)
+                tlbl.pack(fill="x")
+                ctk.CTkLabel(mid, text=f"{item.get('source','')} · {dl_txt}", anchor="w",
+                             font=("Microsoft YaHei", 9),
+                             text_color=TEXT_FAINT).pack(fill="x")
+
+                dlbl = ctk.CTkLabel(card, text=item.get("desc", ""), anchor="w",
+                                    wraplength=440, justify="left",
+                                    font=("Microsoft YaHei", 10),
+                                    text_color=TEXT_SUB)
+                dlbl.pack(fill="x", padx=10, pady=(2, 6))
+
+                bottom = ctk.CTkFrame(card, fg_color="transparent")
+                bottom.pack(fill="x", padx=10, pady=(0, 10))
+                ctk.CTkButton(bottom, text=install_text, width=86, height=30,
+                              corner_radius=8, fg_color=ACCENT,
+                              hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 11, "bold"),
+                              command=lambda it=item: install_cb(it)
+                              ).pack(side="right")
+            else:
+                row = ctk.CTkFrame(container, fg_color=BG_INPUT, corner_radius=8)
+                row.pack(fill="x", padx=4, pady=2)
+                ilbl = ctk.CTkLabel(row, text=emoji, width=44, height=44,
+                                    fg_color=BG_CARD, corner_radius=8,
+                                    font=("Segoe UI Emoji", 16))
+                ilbl.pack(side="left", padx=(8, 2), pady=6)
+
+                left = ctk.CTkFrame(row, fg_color="transparent")
+                left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
+                tlbl = ctk.CTkLabel(left, text=item["title"], anchor="w",
+                                    font=("Microsoft YaHei", 12, "bold"),
+                                    text_color=TEXT_MAIN)
+                tlbl.pack(fill="x")
+                dlbl = ctk.CTkLabel(left, text=item.get("desc", ""), anchor="w",
+                                    wraplength=520, justify="left",
+                                    font=("Microsoft YaHei", 10),
+                                    text_color=TEXT_SUB)
+                dlbl.pack(fill="x")
+                ctk.CTkLabel(left, text=dl_txt, anchor="w",
+                             font=("Microsoft YaHei", 9),
+                             text_color=TEXT_FAINT).pack(fill="x")
+
+                ctk.CTkButton(row, text=install_text, width=76, height=28,
+                              corner_radius=8, fg_color=ACCENT,
+                              hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 10),
+                              command=lambda it=item: install_cb(it)
+                              ).pack(side="right", padx=8)
+
+            out.append((tlbl, dlbl, item, ilbl))
+
+        if status:
+            status.configure(text=f"找到 {len(res)} 个{kind_hint}",
+                             text_color="#3FB950")
+        return out
+
     def _show_pack_results(self, kind, res):
         box = self._pack_online.get(kind)
         if not box:
             return
-        for w in box["list"].winfo_children():
-            w.destroy()
-        if not res:
-            box["status"].configure(text="没搜到，换个词试试", text_color="#E0A800")
-            return
-        box["status"].configure(text=f"找到 {len(res)} 个{kind}（点安装直接下载）",
-                                text_color="#3FB950")
-        for item in res:
-            row = ctk.CTkFrame(box["list"], fg_color=BG_INPUT, corner_radius=8)
-            row.pack(fill="x", padx=4, pady=2)
-            left = ctk.CTkFrame(row, fg_color="transparent")
-            left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
-            ctk.CTkLabel(left, text=item["title"], anchor="w",
-                         font=("Microsoft YaHei", 12, "bold"),
-                         text_color=TEXT_MAIN).pack(fill="x")
-            ctk.CTkLabel(left, text=item["desc"], anchor="w", wraplength=520,
-                         justify="left", font=("Microsoft YaHei", 10),
-                         text_color=TEXT_SUB).pack(fill="x")
-            dl = item.get("downloads", 0)
-            ctk.CTkLabel(left,
-                         text=f"下载 {dl/1000000:.1f}M" if dl >= 1000000 else f"下载 {dl//1000}K",
-                         anchor="w", font=("Microsoft YaHei", 9),
-                         text_color=TEXT_FAINT).pack(fill="x")
-            b = ctk.CTkButton(row, text="安装", width=64, height=28, corner_radius=8,
-                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 11),
-                              command=lambda it=item, k=kind: self._pack_install(k, it))
-            b.pack(side="right", padx=8)
+        emoji = {"资源包": "🎨", "光影包": "✨", "数据包": "📦"}.get(kind, "📦")
+        self._dl_render(box["list"], res,
+                        install_cb=lambda it, k=kind: self._pack_install(k, it),
+                        install_text="安装", emoji=emoji, status=box["status"],
+                        kind_hint=kind)
 
     def _pack_install(self, kind, item):
         box = self._pack_online.get(kind)
@@ -1640,35 +1723,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         threading.Thread(target=work, daemon=True).start()
 
     def _show_plugin_results(self, res):
-        for w in self.pl_list.winfo_children():
-            w.destroy()
-        self._pl_rows = []
-        if not res:
-            self.pl_status.configure(text="没搜到，换个关键词", text_color="#E0A800")
-            return
-        self.pl_status.configure(text=f"找到 {len(res)} 个插件（只能装到服务器）",
-                                 text_color="#3FB950")
-        for item in res:
-            row = ctk.CTkFrame(self.pl_list, fg_color=BG_INPUT, corner_radius=8)
-            row.pack(fill="x", padx=4, pady=2)
-            ilbl = ctk.CTkLabel(row, text="🔌", width=44, height=44,
-                                fg_color=BG_CARD, corner_radius=8,
-                                font=("Segoe UI Emoji", 16))
-            ilbl.pack(side="left", padx=(8, 2), pady=6)
-            left = ctk.CTkFrame(row, fg_color="transparent")
-            left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
-            ctk.CTkLabel(left, text=item["title"], anchor="w",
-                         font=("Microsoft YaHei", 12, "bold"),
-                         text_color=TEXT_MAIN).pack(fill="x")
-            ctk.CTkLabel(left, text=item["desc"], anchor="w", wraplength=520,
-                         justify="left", font=("Microsoft YaHei", 10),
-                         text_color=TEXT_SUB).pack(fill="x")
-            b = ctk.CTkButton(row, text="装到服务器", width=96, height=28,
-                              corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda it=item: self._plugin_install(it))
-            b.pack(side="right", padx=8)
-            self._pl_rows.append((item, ilbl))
+        rows = self._dl_render(self.pl_list, res,
+                               install_cb=self._plugin_install,
+                               install_text="装到服务器", emoji="🔌",
+                               status=self.pl_status, kind_hint="插件（只能装到服务器）")
+        self._pl_rows = [(it, il) for (_t, _d, it, il) in rows]
 
     def _plugin_install(self, item):
         target = self.pl_target.get()
@@ -3995,68 +4054,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.after(140, self._drain_mod)
 
     def _show_mod_results(self, res):
-        for w in self.ms_list.winfo_children():
-            w.destroy()
-        self._mod_rows = []
-        if not res:
-            self.ms_status.configure(text="没搜到，换个关键词试试", text_color="#E0A800")
-            return
-        self.ms_status.configure(text=f"找到 {len(res)} 个结果", text_color=TEXT_DIM)
-
-        # 卡片网格：2 列
-        try:
-            self.ms_list.grid_columnconfigure(0, weight=1)
-            self.ms_list.grid_columnconfigure(1, weight=1)
-        except Exception:
-            pass
-
-        for idx, item in enumerate(res):
-            r, c = idx // 2, idx % 2
-            card = ctk.CTkFrame(self.ms_list, fg_color=BG_INPUT, corner_radius=10)
-            card.grid(row=r, column=c, sticky="nsew", padx=5, pady=5)
-
-            top = ctk.CTkFrame(card, fg_color="transparent")
-            top.pack(fill="x", padx=10, pady=(10, 2))
-
-            # 图标（异步回填）
-            ilbl = ctk.CTkLabel(top, text="🖼", width=52, height=52,
-                                fg_color=BG_CARD, corner_radius=10,
-                                font=("Segoe UI Emoji", 18))
-            ilbl.pack(side="left", padx=(0, 10))
-
-            mid = ctk.CTkFrame(top, fg_color="transparent")
-            mid.pack(side="left", fill="both", expand=True)
-
-            tlbl = ctk.CTkLabel(mid, text=item["title"], anchor="w",
-                                font=("Microsoft YaHei", 13, "bold"),
-                                text_color=TEXT_MAIN)
-            tlbl.pack(fill="x")
-
-            dl = item.get("downloads", 0)
-            dltxt = (f"下载 {dl/1000000:.1f}M" if dl >= 1000000 else
-                     f"下载 {dl//1000}K" if dl >= 1000 else f"下载 {dl}")
-            ctk.CTkLabel(mid, text=f"{item['source']} · {dltxt}", anchor="w",
-                         font=("Microsoft YaHei", 9),
-                         text_color=TEXT_FAINT).pack(fill="x")
-
-            dlbl = ctk.CTkLabel(card, text=item["desc"], anchor="w",
-                                wraplength=440, justify="left",
-                                font=("Microsoft YaHei", 10),
-                                text_color=TEXT_SUB)
-            dlbl.pack(fill="x", padx=10, pady=(2, 6))
-
-            bottom = ctk.CTkFrame(card, fg_color="transparent")
-            bottom.pack(fill="x", padx=10, pady=(0, 10))
-            b = ctk.CTkButton(bottom, text="安装", width=80, height=30,
-                              corner_radius=8, fg_color=ACCENT,
-                              hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 11, "bold"),
-                              command=lambda it=item: self._mod_install(it))
-            b.pack(side="right")
-            tip(b, "自动挑最新兼容文件下载\n装到你上面选的「下载到」目标")
-
-            self._mod_rows.append((tlbl, dlbl, item, ilbl))
-
+        rows = self._dl_render(self.ms_list, res,
+                               install_cb=self._mod_install,
+                               install_text="安装", emoji="🧩",
+                               status=self.ms_status, kind_hint="结果")
+        self._mod_rows = rows
         self._start_mod_icons()
         self._start_mod_translate()
 
@@ -5541,6 +5543,34 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ctk.CTkLabel(ar_box, text="规则存在 auto_reply.json，改完保存即可生效",
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
+
+        # ---- 界面 ----
+        ui_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
+        ui_box.pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkLabel(ui_box, text="界面", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(ui_box, text="下载页的列表样式", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 4))
+        _dlv = ctk.StringVar(value=("卡片" if (self.cfg.get("dl_view") == "cards") else "列表"))
+        dlv_seg = ctk.CTkSegmentedButton(
+            ui_box, values=["列表", "卡片"], variable=_dlv,
+            height=30, width=200,
+            font=("Microsoft YaHei", 11),
+            selected_color=ACCENT, selected_hover_color=ACCENT_HOVER)
+
+        def _save_dlv(v):
+            self.cfg["dl_view"] = ("cards" if v == "卡片" else "list")
+            save_cfg(self.cfg)
+            self._log(f"下载列表样式：{v}")
+            if hasattr(self, "ms_status"):
+                try:
+                    self.ms_status.configure(text="样式已切换，重新搜索后生效", text_color="#E0A800")
+                except Exception:
+                    pass
+        dlv_seg.configure(command=_save_dlv)
+        dlv_seg.pack(fill="x", padx=16, pady=(0, 10))
 
         # ---- 关于 / 支持作者 ----
         about_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
