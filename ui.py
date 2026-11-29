@@ -351,6 +351,7 @@ class Tooltip:
         self.tip.wm_overrideredirect(True)
         try:
             self.tip.configure(background=BG_CARD)   # 防止默认白底露出"白条"
+            self.tip.attributes("-topmost", True)    # 保证提示盖在窗口之上
         except Exception:
             pass
         lbl = tk.Label(self.tip, text=self.text, justify="left",
@@ -379,6 +380,10 @@ class Tooltip:
             x = 10
         # 同时指定尺寸，避免高 DPI 下文字被裁掉
         self.tip.wm_geometry(f"{int(tw)}x{int(th)}+{int(x)}+{int(y)}")
+        try:
+            self.tip.lift()
+        except Exception:
+            pass
 
     def _hide(self, _=None):
         self._cancel()
