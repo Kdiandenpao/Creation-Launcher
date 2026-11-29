@@ -975,6 +975,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             pass
         self._attach_tips()
         self._register_dnd_all()
+        try:
+            if self._apply_proxy_env():
+                self._log("已启用代理：" + str(self.cfg.get("proxy_url")))
+        except Exception:
+            pass
         self._refresh_versions()
 
     def _fade_in(self):
@@ -4319,13 +4324,55 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             if not messagebox.askyesno("已安装",
                                        "检测到已经装了 Sunrise。\n要重新下载安装吗？"):
                 return
-        if not messagebox.askyesno(
-                "下载并安装 Rust 版",
-                "将从 GitHub 通过国内加速下载安装包（约 72MB）。\n\n"
-                "· 装好后需要微软正版账号\n"
-                "· 还需要 26.3 的游戏文件\n\n"
-                "现在开始下载吗？"):
+        # 已有安装包就不重复下载
+        _setup_cached = (apppaths.app_dir() / "downloads" / "sunrise-launcher-setup.exe")
+        _cached = _setup_cached.exists() and _setup_cached.stat().st_size > 50 * 1024 * 1024
+
+        win = ctk.CTkToplevel(self)
+        win.title("安装 Rust 版")
+        win.geometry("460x300")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+
+        ctk.CTkLabel(win, text="安装 Sunrise（Rust 版）", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=20, pady=(16, 4))
+        ctk.CTkLabel(win, anchor="w", justify="left", wraplength=410,
+                     text=(f"安装包已存在（{_setup_cached.stat().st_size//1024//1024} MB），跳过下载。"
+                           if _cached else
+                           "将从国内加速节点下载安装包（约 72MB，1~3 分钟）。"),
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_SUB).pack(fill="x", padx=20, pady=(0, 8))
+
+        silent_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(win, text="静默安装（快，但可能被 Defender 拦）",
+                        variable=silent_var, checkbox_width=18, checkbox_height=18,
+                        font=("Microsoft YaHei", 10), fg_color=ACCENT).pack(fill="x", padx=20)
+        ctk.CTkLabel(win, anchor="w", justify="left", wraplength=410,
+                     text="不勾选 = 弹出官方安装界面，你能看到装到哪、是否被拦（推荐）",
+                     font=("Microsoft YaHei", 9),
+                     text_color=TEXT_DIM).pack(fill="x", padx=20, pady=(2, 10))
+
+        choice = {"go": False}
+
+        def start():
+            choice["go"] = True
+            win.destroy()
+
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(4, 0))
+        ctk.CTkButton(row, text="开始", width=110, height=34, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      command=start).pack(side="left")
+        ctk.CTkButton(row, text="取消", width=80, height=34, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=win.destroy).pack(side="left", padx=8)
+
+        win.wait_window()
+        if not choice["go"]:
             return
+        _silent = bool(silent_var.get())
 
         self._log("开始下载 Sunrise 安装包…")
         self._dl_write("==== Rust 版（Sunrise）安装开始 ====")
@@ -4355,7 +4402,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
                 setup = _sun.download_setup(dl_dir, log=rust_log, progress=prog)
                 self._dl_set_progress(1.0, "下载完成，正在安装")
-                code = _sun.run_installer(setup, log=rust_log)
+                if _silent:
+                    rust_log("静默安装中（约 10~30 秒）…")
+                else:
+                    rust_log("安装界面已打开，请在窗口里完成安装…（装完这里会自动继续）")
+                code = _sun.run_installer(setup, log=rust_log, silent=_silent)
                 info = _sun.find_install()
                 if info:
                     self.cfg["sunrise_dir"] = str(info["dir"])
@@ -4366,104 +4417,181 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                         f"Sunrise 已安装到：\n{info['dir']}\n\n"
                         "现在可以点「用启动器启动」直接进游戏。"))
                 else:
-                    self.q.put(f"[Rust] ⚠️ 安装程序退出码 {code}，但没找到安装目录")
+                    self.q.put(f"[Rust] ⚠️ 安装程序退出码 {code}，但没找到安装目录，正在深扫…")
                     self._dl_set_progress(0.0, "")
-                    self._ui(lambda: messagebox.showwarning(
-                        "没找到安装目录",
-                        "安装可能没完成或装到了别处。\n"
-                        "可以手动装好后，用「用启动器启动」选目录。"))
+                    info2 = _sun.scan_install()
+                    if info2:
+                        self.cfg["sunrise_dir"] = str(info2["dir"])
+                        save_cfg(self.cfg)
+                        self.q.put(f"[Rust] ✅ 深扫找到：{info2['dir']}")
+                        self._ui(lambda d=info2["dir"]: messagebox.showinfo(
+                            "找到安装位置",
+                            f"Sunrise 装在：\n{d}\n\n现在可以点「用启动器启动」了。"))
+                    else:
+                        self.q.put("[Rust] 深扫也没找到（可能被杀软拦了，或安装取消）")
+                        self._ui(self._sunrise_install_failed_dialog)
             except Exception as e:
                 self.q.put(f"[Rust] ❌ 安装失败：{e}")
                 self._dl_set_progress(0.0, "Rust 版下载失败")
         threading.Thread(target=work, daemon=True).start()
 
-    def _launch_sunrise(self):
-        """用 Sunrise Launch API 启动 Rust 版（账号复用本启动器登录）"""
-        import sunrise as _sun
+    def _sunrise_install_failed_dialog(self):
+        """安装后没找到主程序：给出可操作选项"""
+        win = ctk.CTkToplevel(self)
+        win.title("没找到 Sunrise 主程序")
+        win.geometry("480x300")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
 
-        # 1) 必须有微软账号
-        acc = core.load_account("msa")
-        if not (acc and core.account_valid(acc)):
-            messagebox.showinfo(
-                "需要正版账号",
-                "Rust 版（Sunrise）要求：\n"
-                "· 微软账号登录\n· 且该账号拥有 Java 版\n\n"
-                "请先把登录模式切成「正版」并登录。")
-            return
+        ctk.CTkLabel(win, text="没找到 Sunrise 主程序", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color="#E0A800").pack(fill="x", padx=20, pady=(16, 4))
+        ctk.CTkLabel(win, anchor="w", justify="left", wraplength=430,
+                     text="常见原因：\n"
+                          "· 安装被 Windows Defender 拦截（Rust 程序未签名）\n"
+                          "· 安装时点了取消\n"
+                          "· 装到了我们没扫到的位置",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_SUB).pack(fill="x", padx=20)
 
-        # 2) 找安装位置
-        info = _sun.find_install()
-        if not info:
+        def open_setup():
+            d = apppaths.app_dir() / "downloads" / "sunrise-launcher-setup.exe"
+            if d.exists():
+                import subprocess
+                subprocess.Popen([str(d)], cwd=str(d.parent))
+                self._log("已打开安装包（不再静默，会显示安装界面）")
+            else:
+                messagebox.showinfo("找不到安装包", "安装包不在 downloads 里，重新点「一键安装」")
+            win.destroy()
+
+        def open_site():
+            self._open_url("https://playsunrise.net/download")
+            win.destroy()
+
+        def pick_dir():
             from tkinter import filedialog
-            messagebox.showinfo(
-                "还没装 Sunrise",
-                "我这边没找到 Sunrise 安装目录。\n\n"
-                "步骤：\n"
-                "1. 浏览器打开 playsunrise.net/download\n"
-                "2. 下载安装 sunrise-launcher-setup.exe\n"
-                "3. 装完后回来再点这个按钮\n\n"
-                "接下来会让你选 Sunrise 的安装目录。")
-            d = filedialog.askdirectory(title="选择 Sunrise 安装目录（含 sunrise-client.exe）")
+            d = filedialog.askdirectory(title="选择 Sunrise 安装目录")
             if not d:
                 return
-            info = {"dir": Path(d), "client": Path(d) / "sunrise-client.exe",
-                    "prepare": Path(d) / "sunrise-prepare.exe"}
-            if not info["client"].exists():
-                messagebox.showerror("目录不对",
-                                     "这个目录里没有 sunrise-client.exe，请重新选择。")
+            win.destroy()
+            info = {"dir": Path(d), "client": Path(d) / "sunrise-client.exe"}
+            # 目录里任意 exe 也算
+            exes = list(Path(d).glob("*.exe"))
+            if not exes:
+                messagebox.showwarning("目录不对", "这个目录里没有任何 exe。")
                 return
-            self.cfg["sunrise_dir"] = str(info["dir"])
+            self.cfg["sunrise_dir"] = d
             save_cfg(self.cfg)
-        else:
-            self.cfg["sunrise_dir"] = str(info["dir"])
-            save_cfg(self.cfg)
+            self._log(f"已记录 Sunrise 目录：{d}")
+            messagebox.showinfo("已记录", f"已保存：\n{d}\n\n现在可以点「用启动器启动」。")
 
-        inst_root = apppaths.app_dir() / "sunrise"
-        resources = inst_root / "resources"
-        instance = inst_root / "instance"
-
-        self._log(f"Sunrise 目录：{info['dir']}")
-        self.launch_btn.configure(state="disabled", text="Rust 版启动中…")
-
-        def work():
+        def rescan():
             try:
-                # 3) 准备资源（已有就跳过）
-                marker = resources / ".prepared"
-                def rust_log2(m):
-                    self.q.put(f"[Rust] {m}")
-                    self._ui(lambda mm=m: self._dl_write(f"[Rust] {mm}"))
-
-                if not marker.exists():
-                    _sun.prepare(info["dir"], core.MC_DIR, resources, log=rust_log2)
-                    marker.write_text("ok", encoding="utf-8")
+                import sunrise as _s
+                info = _s.scan_install(6)
+                if info:
+                    self.cfg["sunrise_dir"] = str(info["dir"])
+                    save_cfg(self.cfg)
+                    win.destroy()
+                    messagebox.showinfo("找到了", f"Sunrise 在：\n{info['dir']}")
                 else:
-                    self.q.put("[Rust] 资源已准备好，跳过准备步骤")
-
-                # 4) 启动
-                session = _sun.build_session(acc)
-                proc = _sun.launch(info["dir"], resources, instance, session,
-                                   log=rust_log2)
-                self.q.put(f"[Rust] 已启动（PID {proc.pid}）")
-
-                def watch():
-                    try:
-                        code = proc.wait(timeout=60 * 60 * 4)
-                        err = (proc.stderr.read() or b"").decode("utf-8", "replace") if proc.stderr else ""
-                        if code == 0:
-                            self.q.put("[Rust] 游戏已退出")
-                        elif code == 2:
-                            self.q.put(f"[Rust] 参数被拒绝：{err.strip()[:200]}")
-                        else:
-                            self.q.put(f"[Rust] 退出码 {code}：{err.strip()[-300:]}")
-                    except Exception as e:
-                        self.q.put(f"[Rust] 监控失败：{e}")
-                threading.Thread(target=watch, daemon=True).start()
+                    messagebox.showinfo("还是没找到", "换个办法：手动选目录，或打开安装包重装。")
             except Exception as e:
-                self.q.put(f"[Rust] ❌ 启动失败：{e}")
-            finally:
-                self._ui(lambda: self.launch_btn.configure(state="normal", text="启 动 游 戏"))
+                messagebox.showerror("扫描失败", str(e))
 
-        threading.Thread(target=work, daemon=True).start()
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(14, 0))
+        ctk.CTkButton(row, text="重新安装", width=100, height=32, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      command=open_setup).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="手动选目录", width=100, height=32, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=pick_dir).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(row, text="重新扫描", width=100, height=32, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=rescan).pack(side="left")
+
+        ctk.CTkButton(win, text="去官网下载", width=120, height=28, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=open_site).pack(padx=20, pady=(10, 0), anchor="w")
+        ctk.CTkButton(win, text="关闭", width=80, height=28, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=win.destroy).pack(padx=20, pady=(6, 12), anchor="e")
+
+    def _launch_sunrise(self):
+        """打开 Sunrise（Rust 版）。就绪时直接进游戏，否则打开它的界面"""
+        def say(msg):
+            self._ui(lambda m=msg: self._log(m))
+            self._ui(lambda m=msg: self._dl_write(m))
+
+        try:
+            import sunrise_cli as _cli
+        except Exception as e:
+            messagebox.showerror("缺少模块", str(e))
+            return
+
+        exe = _cli.find_launcher()
+        if not exe:
+            from tkinter import filedialog
+            say("[Rust] 没找到 sunrise-launcher.exe")
+            messagebox.showinfo("找不到 Sunrise", "请选择 Sunrise 安装目录（里面有 sunrise-launcher.exe）")
+            d = filedialog.askdirectory(title="选择 Sunrise 安装目录")
+            if not d:
+                return
+            cand = Path(d) / "sunrise-launcher.exe"
+            if not cand.exists():
+                hits = list(Path(d).glob("*sunrise*.exe"))
+                if not hits:
+                    messagebox.showwarning("目录不对", "这里没有 sunrise-launcher.exe")
+                    return
+                cand = hits[0]
+            exe = cand
+            self.cfg["sunrise_dir"] = str(Path(d))
+            save_cfg(self.cfg)
+
+        say(f"==== Rust 版 ====")
+        say(f"[Rust] 启动器：{exe}")
+
+        # 先看是否就绪（这两个查询很快）
+        try:
+            signed = _cli.account_signed_in(exe)
+            installed = _cli.version_installed(exe)
+        except Exception as e:
+            signed = installed = False
+            say(f"[Rust] 状态检查失败：{e}")
+
+        say(f"[Rust] 已登录微软账号：{'是' if signed else '否'} | 已安装构建：{'是' if installed else '否'}")
+
+        if signed and installed:
+            say("[Rust] 就绪，直接启动游戏…")
+            self.launch_btn.configure(state="disabled", text="Rust 启动中…")
+
+            def work():
+                try:
+                    code, _ = _cli.run_stream(exe, ["play", "--json"],
+                                              on_line=say, timeout=60 * 60 * 6)
+                    say(f"[Rust] 游戏结束（退出码 {code}）")
+                except Exception as e:
+                    say(f"[Rust] ❌ {e}")
+                    self._ui(lambda: _cli.open_gui(exe))
+                finally:
+                    self._ui(lambda: self.launch_btn.configure(state="normal", text="启 动 游 戏"))
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            say("[Rust] 未就绪，打开 Sunrise 界面（在里面装版本/登录）")
+            try:
+                _cli.open_gui(exe)
+                say("[Rust] 已打开 Sunrise")
+                messagebox.showinfo(
+                    "已打开 Sunrise",
+                    "还需要在 Sunrise 里完成一次设置：\n\n"
+                    + ("· 登录微软账号（要拥有 Java 版）\n" if not signed else "")
+                    + ("· 下载安装一个游戏版本\n" if not installed else "")
+                    + "\n完成后回到启动器再点「用启动器启动」，就会直接进游戏。")
+            except Exception as e:
+                say(f"[Rust] 打开失败：{e}")
+                messagebox.showerror("打开失败", str(e))
 
     def _open_ext_programs(self):
         """外部程序启动项（Horizon / 其他非 Java 程序）"""
@@ -4750,6 +4878,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         except Exception as e:
             messagebox.showerror("导出失败", str(e))
 
+    def _apply_proxy_env(self):
+        """把设置里的代理应用到本进程环境变量（urllib 会读取）"""
+        import os
+        try:
+            url = (self.cfg.get("proxy_url") or "").strip()
+            on = bool(self.cfg.get("proxy_enabled", False)) and url
+        except Exception:
+            on, url = False, ""
+        for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+            try:
+                if on:
+                    os.environ[k] = url if "://" in url else "http://" + url
+                else:
+                    os.environ.pop(k, None)
+            except Exception:
+                pass
+        return on
+
     def _open_settings(self):
         """设置窗口：版本隔离"""
         win = ctk.CTkToplevel(self)
@@ -4990,6 +5136,85 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ctk.CTkLabel(ar_box, text="规则存在 auto_reply.json，改完保存即可生效",
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
+
+        # ---- 网络代理 ----
+        px_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
+        px_box.pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkLabel(px_box, text="网络代理", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(px_box, text="装了 Clash/v2ray 这类工具时填它的地址，例如 127.0.0.1:7890",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+
+        px_var = ctk.BooleanVar(value=bool(self.cfg.get("proxy_enabled", False)))
+        ctk.CTkCheckBox(px_box, text="启用代理", variable=px_var,
+                        checkbox_width=18, checkbox_height=18,
+                        font=("Microsoft YaHei", 11), fg_color=ACCENT).pack(
+            fill="x", padx=16, pady=(0, 4))
+
+        px_row = ctk.CTkFrame(px_box, fg_color="transparent")
+        px_row.pack(fill="x", padx=16, pady=(0, 6))
+        px_entry = ctk.CTkEntry(px_row, height=30, placeholder_text="127.0.0.1:7890")
+        px_entry.pack(side="left", fill="x", expand=True)
+        if self.cfg.get("proxy_url"):
+            px_entry.insert(0, self.cfg.get("proxy_url"))
+
+        px_status = ctk.CTkLabel(px_box, text="", anchor="w",
+                                 font=("Microsoft YaHei", 10), text_color=TEXT_DIM)
+        px_status.pack(fill="x", padx=16, pady=(0, 10))
+
+        def save_proxy():
+            self.cfg["proxy_enabled"] = bool(px_var.get())
+            self.cfg["proxy_url"] = px_entry.get().strip()
+            save_cfg(self.cfg)
+            on = self._apply_proxy_env()
+            px_status.configure(text=("✅ 已启用：" + (self.cfg.get("proxy_url") or ""))
+                                if on else "已关闭代理",
+                                text_color="#3FB950" if on else TEXT_DIM)
+            self._log(f"代理设置：{'启用 ' + str(self.cfg.get('proxy_url')) if on else '关闭'}")
+
+        def test_proxy():
+            import os, threading, urllib.request, time as _t
+            val = px_entry.get().strip()
+            if not val:
+                px_status.configure(text="先填地址，例如 127.0.0.1:7890", text_color="#E5484D")
+                return
+            url = val if "://" in val else "http://" + val
+            px_status.configure(text="测试中…", text_color="#E0A800")
+
+            def work():
+                old = {k: os.environ.get(k) for k in ("HTTP_PROXY", "HTTPS_PROXY",
+                                                     "http_proxy", "https_proxy")}
+                for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+                    os.environ[k] = url
+                results = []
+                for name, target in (("GitHub", "https://api.github.com"),
+                                     ("百度", "https://www.baidu.com")):
+                    t0 = _t.time()
+                    try:
+                        req = urllib.request.Request(target, headers={"User-Agent": "CL"})
+                        with urllib.request.urlopen(req, timeout=10) as r:
+                            results.append(f"{name} ✅ {(_t.time()-t0):.1f}s")
+                    except Exception as e:
+                        results.append(f"{name} ❌ {str(e)[:30]}")
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+                msg = "  |  ".join(results)
+                ok = "GitHub ✅" in msg
+                self._ui(lambda: px_status.configure(
+                    text=msg, text_color="#3FB950" if ok else "#E5484D"))
+            threading.Thread(target=work, daemon=True).start()
+
+        ctk.CTkButton(px_row, text="保存", width=64, height=30, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      command=save_proxy).pack(side="left", padx=(6, 0))
+        ctk.CTkButton(px_row, text="测试", width=64, height=30, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=test_proxy).pack(side="left", padx=(6, 0))
 
         # ---- 账号与隐私 ----
         acc_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
@@ -5655,7 +5880,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                           "· 需要一个拥有 Minecraft: Java Edition 的微软账号（启动器里登录）\n"
                           "· 需要你自己的 Java 版 26.3 游戏文件（sunrise-prepare 从你本地转换）\n"
                           "· Java 模组（Fabric/Forge 的 jar）不通用，Sunrise 有自己的一套\n"
-                          "· 首次启动要读取你的 .minecraft 生成资源，比较慢",
+                          "· 首次启动要读取你的 .minecraft 生成资源，比较慢\n"
+                          "· ⚠️ 安装需要访问 GitHub：国内直连会超时\n"
+                          "   → 可在「设置 → 网络代理」里填你自己的代理地址",
                      font=("Microsoft YaHei", 10),
                      text_color="#C9A227").pack(fill="x", padx=14, pady=(2, 6))
 

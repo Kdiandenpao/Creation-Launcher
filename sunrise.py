@@ -14,19 +14,100 @@ import apppaths
 
 
 def find_install() -> dict:
-    """在常见位置找 Sunrise 安装目录"""
+    """在常见位置 + 注册表里找 Sunrise（返回含 client 的目录）"""
+    import os
     cands = [
         Path.home() / "AppData" / "Local" / "Programs" / "Sunrise",
         Path.home() / "AppData" / "Local" / "Sunrise",
+        Path.home() / "AppData" / "Local" / "Sunrise Launcher",
+        Path.home() / "AppData" / "Local" / "Programs" / "sunrise-launcher",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "sunrise-launcher",
         Path(r"C:\Program Files\Sunrise"),
+        Path(r"C:\Program Files (x86)\Sunrise"),
         apppaths.app_dir() / "Sunrise",
     ]
+    # 用户在设置里指定过的
+    try:
+        import json as _j
+        cfgp = apppaths.app_dir() / "config.json"
+        if cfgp.exists():
+            d = _j.loads(cfgp.read_text(encoding="utf-8"))
+            if d.get("sunrise_dir"):
+                cands.insert(0, Path(d["sunrise_dir"]))
+    except Exception:
+        pass
+
+    # 注册表卸载项
+    try:
+        import winreg
+        for root, sub in ((winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")):
+            try:
+                k = winreg.OpenKey(root, sub)
+                for i in range(winreg.QueryInfoKey(k)[0]):
+                    try:
+                        name = winreg.EnumKey(k, i)
+                        with winreg.OpenKey(k, name) as sk:
+                            dn = winreg.QueryValueEx(sk, "DisplayName")[0]
+                            if "sunrise" in str(dn).lower():
+                                try:
+                                    loc = winreg.QueryValueEx(sk, "InstallLocation")[0]
+                                    if loc:
+                                        cands.insert(0, Path(loc))
+                                except Exception:
+                                    pass
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+    except Exception:
+        pass
+
     for d in cands:
-        for name in ("sunrise-client.exe", "sunrise-client"):
-            f = d / name
-            if f.exists():
-                return {"dir": d, "client": f,
-                        "prepare": d / "sunrise-prepare.exe"}
+        try:
+            if not d or not Path(d).exists():
+                continue
+            for name in ("sunrise-client.exe", "sunrise-launcher.exe",
+                         "Sunrise.exe", "sunrise.exe", "Horizon.exe"):
+                f = Path(d) / name
+                if f.exists():
+                    return {"dir": Path(d), "client": f,
+                            "prepare": Path(d) / "sunrise-prepare.exe"}
+            # 目录里有任何 sunrise*.exe 也算
+            hits = list(Path(d).glob("sunrise*.exe")) + list(Path(d).glob("*Sunrise*.exe"))
+            if hits:
+                return {"dir": Path(d), "client": hits[0],
+                        "prepare": Path(d) / "sunrise-prepare.exe"}
+        except Exception:
+            continue
+    return {}
+
+
+def scan_install(max_depth=4) -> dict:
+    """在 LOCALAPPDATA / Program Files 里扫 exe（安装到奇怪位置时用）"""
+    import os
+    roots = [Path(os.environ.get("LOCALAPPDATA", "")),
+             Path(os.environ.get("PROGRAMFILES", "")),
+             Path(os.environ.get("PROGRAMFILES(X86)", "") or "C:/Program Files (x86)"),
+             Path.home() / "Downloads",
+             Path.home() / "Desktop"]
+    for root in roots:
+        try:
+            if not root or not root.exists():
+                continue
+            for cur, dirs, files in os.walk(root):
+                depth = len(Path(cur).relative_to(root).parts)
+                if depth > max_depth:
+                    dirs[:] = []
+                    continue
+                for f in files:
+                    if f.lower().endswith(".exe") and "sunrise" in f.lower():
+                        p = Path(cur) / f
+                        return {"dir": Path(cur), "client": p,
+                                "prepare": Path(cur) / "sunrise-prepare.exe"}
+        except Exception:
+            continue
     return {}
 
 
@@ -116,13 +197,24 @@ def find_setup_url() -> str:
 
 
 def download_setup(dest_dir: Path, log=print, progress=None) -> Path:
-    """通过国内加速下载安装包"""
+    """通过国内加速下载安装包（已有就直接复用）"""
     import urllib.request
-    url = find_setup_url()
-    proxies = [PROXY + url, url]
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / "sunrise-launcher-setup.exe"
+
+    # 已有安装包（>50MB）就不再重复下载，也不联网
+    try:
+        if dest.exists() and dest.stat().st_size > 50 * 1024 * 1024:
+            log(f"已有安装包，跳过下载：{dest.name}（{dest.stat().st_size//1024//1024} MB）")
+            if progress:
+                progress(dest.stat().st_size, dest.stat().st_size)
+            return dest
+    except Exception:
+        pass
+
+    url = find_setup_url()
+    proxies = [PROXY + url, url]
 
     for u in proxies:
         try:
@@ -148,7 +240,7 @@ def download_setup(dest_dir: Path, log=print, progress=None) -> Path:
     raise RuntimeError("所有下载源都失败了（检查网络）")
 
 
-def run_installer(setup: Path, log=print, silent=True):
+def run_installer(setup: Path, log=print, silent=False):
     """运行安装包（Tauri/NSIS 支持 /S 静默安装）"""
     import subprocess
     setup = Path(setup)
