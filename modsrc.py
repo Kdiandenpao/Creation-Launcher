@@ -243,6 +243,7 @@ def projects_info(ids):
                 if pid:
                     out[pid] = {
                         "title": p.get("title") or p.get("slug") or "",
+                        "slug": p.get("slug") or "",
                         "loaders": p.get("loaders") or [],
                         "game_versions": p.get("game_versions") or [],
                         "downloads": p.get("downloads", 0),

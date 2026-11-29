@@ -4092,7 +4092,32 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         box = ctk.CTkScrollableFrame(win, fg_color=BG_INPUT, corner_radius=10)
         box.pack(fill="both", expand=True, padx=20, pady=(0, 12))
 
-        state = {"vs": [], "names": {}, "mc": "", "ld": "全部", "rows": []}
+        state = {"vs": [], "names": {}, "slugs": {}, "mc": "", "ld": "全部",
+                 "rows": [], "jars": []}
+
+        def scan_jars():
+            """扫描目标 mods 目录，返回已装 jar 文件名（小写）"""
+            try:
+                return [p.name.lower() for p in dest.glob("*.jar")]
+            except Exception:
+                return []
+
+        def dep_owned(pid):
+            """判断前置是否已经装过：用 slug/title 匹配 jar 文件名"""
+            slug = (state["slugs"].get(pid) or "").lower()
+            name = (state["names"].get(pid) or "").lower()
+            tokens = set()
+            for raw in (slug, name):
+                for part in raw.replace("_", "-").replace(" ", "-").split("-"):
+                    if len(part) >= 3:
+                        tokens.add(part)
+            if not tokens:
+                return None
+            for jar in state["jars"]:
+                hit = sum(1 for tk in tokens if tk in jar)
+                if hit >= max(2, len(tokens) - 1):
+                    return jar
+            return None
 
         def render(*_):
             for w in box.winfo_children():
@@ -4120,9 +4145,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     if d not in deps_all:
                         deps_all.append(d)
             if deps_all:
-                nm = [state["names"].get(d, "未知前置") for d in deps_all[:5]]
-                dep_lbl.configure(text="该版本需要前置：" + "、".join(nm) +
-                                       "（安装时会提示一起装）")
+                state["jars"] = scan_jars()
+                parts = []
+                missing = 0
+                for d in deps_all[:6]:
+                    nm = state["names"].get(d, "未知前置")
+                    if dep_owned(d):
+                        parts.append(f"{nm} ✅已拥有")
+                    else:
+                        missing += 1
+                        parts.append(f"{nm} ❌需要此前置依赖才能运行")
+                dep_lbl.configure(text="前置：" + "｜".join(parts))
             else:
                 dep_lbl.configure(text="")
 
@@ -4220,37 +4253,61 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         _th.Thread(target=load, daemon=True).start()
 
     def _mod_install_ver(self, item, v, dest, label, win=None):
-        """安装指定版本（自动处理前置）"""
+
+        """安装指定版本：先检查前置是否已拥有，只补缺失的"""
         f = {"name": v["name"], "url": v["url"]}
-        deps = [{"project_id": d, "title": "前置"} for d in (v.get("deps") or [])]
+        dep_ids = list(v.get("deps") or [])
         mc = v["mc"][0] if v["mc"] else ""
         loader = v["loaders"][0] if v["loaders"] else ""
-        if not deps:
-            threading.Thread(target=lambda: self._download_mod_file(item, f, dest, label),
-                             daemon=True).start()
+
+        def finish():
             if win is not None:
                 try:
-                    win.destroy()
+                    self._ui(win.destroy)
                 except Exception:
                     pass
+
+        if not dep_ids:
+            threading.Thread(target=lambda: self._download_mod_file(item, f, dest, label),
+                             daemon=True).start()
+            finish()
             return
+
+        def match_owned(info, pid, jars):
+            d = info.get(pid) or {}
+            tokens = set()
+            for raw in ((d.get("slug") or "") + " " + (d.get("title") or "")).lower().split():
+                for part in raw.replace("_", "-").split("-"):
+                    if len(part) >= 3:
+                        tokens.add(part)
+            if not tokens:
+                return False
+            for jar in jars:
+                if sum(1 for tk in tokens if tk in jar) >= max(2, len(tokens) - 1):
+                    return True
+            return False
 
         def work():
             try:
-                info = modsrc.projects_info([d["project_id"] for d in deps])
-                names = []
-                for d in deps:
-                    nm = (info.get(d["project_id"]) or {}).get("title") or "前置"
-                    if nm == "前置":
-                        try:
-                            nm = modsrc.project_info(d["project_id"])["title"]
-                        except Exception:
-                            nm = "未知前置"
-                    d["title"] = nm
+                info = modsrc.projects_info(dep_ids)
+                try:
+                    jars = [x.name.lower() for x in dest.glob("*.jar")]
+                except Exception:
+                    jars = []
+                missing = [pid for pid in dep_ids if not match_owned(info, pid, jars)]
+                if not missing:
+                    self.mod_q.put(("mstatus",
+                                    "前置都已拥有，直接安装本体…", "#3FB950"))
+                    self._download_mod_file(item, f, dest, label)
+                    finish()
+                    return
+                deps, names = [], []
+                for pid in missing:
+                    nm = (info.get(pid) or {}).get("title") or "未知前置"
+                    deps.append({"project_id": pid, "title": nm})
                     names.append(nm)
                 self.mod_q.put(("mod_deps", item, f, deps, names, dest, label, mc, loader))
-                if win is not None:
-                    self._ui(win.destroy)
+                finish()
             except Exception as e:
                 self.mod_q.put(("mstatus", f"❌ {e}", DANGER))
         threading.Thread(target=work, daemon=True).start()
