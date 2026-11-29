@@ -1884,6 +1884,66 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                         "会显示正版名字和 UUID\n"
                                         "离线模式无法通过验证")
 
+        # ---- 陶瓦联机（推荐）----
+        tc_card = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
+        tc_card.pack(fill="x", padx=8, pady=(4, 8))
+        tc_head = ctk.CTkFrame(tc_card, fg_color="transparent")
+        tc_head.pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(tc_head, text="陶瓦联机（推荐）", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color=TEXT_STRONG).pack(side="left")
+        ctk.CTkLabel(tc_head, text="P2P 直连 · 延迟低 · 无需配置端口",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color="#3FB950").pack(side="left", padx=8)
+
+        ctk.CTkLabel(tc_card, anchor="w", justify="left", wraplength=780,
+                     text="房间码联机：房主在游戏里「对局域网开放」，然后点创建房间；"
+                          "其他人输入房间码加入，多人游戏列表里会直接出现服务器。",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+
+        self.tc_status = ctk.CTkLabel(tc_card, text="未启动", anchor="w",
+                                      font=("Microsoft YaHei", 11),
+                                      text_color=TEXT_SUB)
+        self.tc_status.pack(fill="x", padx=16)
+        self.tc_room = ctk.CTkLabel(tc_card, text="", anchor="w",
+                                    font=("Consolas", 12, "bold"),
+                                    text_color=ACCENT)
+        self.tc_room.pack(fill="x", padx=16)
+        self.tc_members = ctk.CTkLabel(tc_card, text="", anchor="w",
+                                       font=("Microsoft YaHei", 9),
+                                       text_color=TEXT_DIM)
+        self.tc_members.pack(fill="x", padx=16, pady=(0, 4))
+
+        tc_row = ctk.CTkFrame(tc_card, fg_color="transparent")
+        tc_row.pack(fill="x", padx=16, pady=(0, 6))
+        ctk.CTkButton(tc_row, text="创建房间", width=100, height=30, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=self._tc_create).pack(side="left")
+        self.tc_input = ctk.CTkEntry(tc_row, width=250, height=30,
+                                     placeholder_text="房间码，如 U/XXXX-XXXX-XXXX-XXXX")
+        self.tc_input.pack(side="left", padx=8)
+        ctk.CTkButton(tc_row, text="加入", width=70, height=30, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 11),
+                      command=self._tc_join).pack(side="left")
+        ctk.CTkButton(tc_row, text="复制房间码", width=96, height=30, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=self._tc_copy).pack(side="left", padx=6)
+
+        tc_row2 = ctk.CTkFrame(tc_card, fg_color="transparent")
+        tc_row2.pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkButton(tc_row2, text="返回待机", width=90, height=26, corner_radius=6,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=self._tc_reset).pack(side="left")
+        ctk.CTkButton(tc_row2, text="退出陶瓦", width=90, height=26, corner_radius=6,
+                      fg_color=BG_BTN, hover_color="#3A1D1F", text_color=DANGER,
+                      font=("Microsoft YaHei", 10),
+                      command=self._tc_stop).pack(side="left", padx=8)
+
         # ---- 创建房间 ----
         card1 = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
         card1.pack(fill="x", padx=8, pady=(4, 8))
@@ -2033,6 +2093,132 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     self._ui(lambda: self.rm_verify_lbl.configure(
                         text=f"❌ 验证失败：{msg[:40]}", text_color=DANGER))
         threading.Thread(target=work, daemon=True).start()
+
+    def _tc_ensure(self):
+        """确保陶瓦进程在跑，返回 Terracotta 实例"""
+        try:
+            import terracotta as tc
+        except Exception as e:
+            self.tc_status.configure(text=f"模块加载失败：{e}", text_color=DANGER)
+            return None
+        if not hasattr(self, "_tc") or self._tc is None:
+            self._tc = tc.Terracotta(log=lambda m: self._ui(lambda mm=m: self._log(mm)))
+        try:
+            self._tc.start()
+        except Exception as e:
+            msg = str(e)
+            if "下载" in msg or "获取" in msg:
+                messagebox.showwarning("陶瓦联机", msg + "\n\n需要联网下载一次（约 9MB）。")
+            else:
+                messagebox.showerror("陶瓦联机启动失败", msg)
+            self.tc_status.configure(text=f"启动失败：{msg[:40]}", text_color=DANGER)
+            return None
+        if not getattr(self, "_tc_polling", False):
+            self._tc_polling = True
+            threading.Thread(target=self._tc_poll_loop, daemon=True).start()
+        return self._tc
+
+    def _tc_poll_loop(self):
+        """每 1 秒查一次状态，更新界面"""
+        import terracotta as tc
+        last_index = -1
+        fail = 0
+        while getattr(self, "_tc_polling", False):
+            try:
+                st = self._tc.state()
+                fail = 0
+                idx = int(st.get("index", -1))
+                if idx != last_index:
+                    last_index = idx
+                    txt = tc.describe(st)
+                    color = TEXT_SUB
+                    if st.get("state") == "host-ok":
+                        color = "#3FB950"
+                    elif st.get("state") == "guest-ok":
+                        color = "#3FB950"
+                    elif st.get("state") == "exception":
+                        color = DANGER
+                    room = st.get("room") or ""
+                    profs = st.get("profiles") or []
+                    members = "、".join(p.get("name") or "?" for p in profs)
+                    self._ui(lambda: self.tc_status.configure(text=txt, text_color=color))
+                    self._ui(lambda: self.tc_room.configure(text=room))
+                    self._ui(lambda: self.tc_members.configure(
+                        text=("成员：" + members) if members else ""))
+            except Exception:
+                fail += 1
+                if fail >= 5:
+                    self._tc_polling = False
+                    self._ui(lambda: self.tc_status.configure(
+                        text="陶瓦联机已退出", text_color=TEXT_DIM))
+                    break
+            time.sleep(1.0)
+
+    def _tc_player_name(self):
+        try:
+            acc = core.load_account("msa")
+            if acc and core.account_valid(acc):
+                return acc.get("name", "")[:16]
+        except Exception:
+            pass
+        return (self.cfg.get("player") or "Player")[:16]
+
+    def _tc_create(self):
+        tc = self._tc_ensure()
+        if not tc:
+            return
+        try:
+            tc.create_room(self._tc_player_name())
+            self.tc_status.configure(text="已请求创建房间…（先在游戏里对局域网开放）",
+                                     text_color="#E0A800")
+            self.tc_room.configure(text="")
+        except Exception as e:
+            messagebox.showerror("创建房间失败", str(e))
+
+    def _tc_join(self):
+        code = self.tc_input.get().strip()
+        if not code:
+            messagebox.showinfo("加入房间", "请先输入房间码（形如 U/XXXX-XXXX-XXXX-XXXX）")
+            return
+        tc = self._tc_ensure()
+        if not tc:
+            return
+        try:
+            tc.join_room(code, self._tc_player_name())
+            self.tc_status.configure(text="正在加入房间…", text_color="#E0A800")
+        except Exception as e:
+            messagebox.showerror("加入失败", str(e) + "\n\n检查房间码是否正确。")
+
+    def _tc_reset(self):
+        if getattr(self, "_tc", None):
+            try:
+                self._tc.reset()
+                self.tc_status.configure(text="已返回待机", text_color=TEXT_SUB)
+                self.tc_room.configure(text="")
+                self.tc_members.configure(text="")
+            except Exception as e:
+                messagebox.showerror("操作失败", str(e))
+
+    def _tc_copy(self):
+        code = (self.tc_room.cget("text") or "").strip()
+        if not code:
+            messagebox.showinfo("没有房间码", "先创建房间，等状态变成「房间已就绪」")
+            return
+        self.clipboard_clear()
+        self.clipboard_append(code)
+        self.tc_status.configure(text="房间码已复制到剪贴板", text_color="#3FB950")
+
+    def _tc_stop(self):
+        self._tc_polling = False
+        if getattr(self, "_tc", None):
+            try:
+                self._tc.stop()
+            except Exception:
+                pass
+            self._tc = None
+        self.tc_status.configure(text="已退出陶瓦联机", text_color=TEXT_DIM)
+        self.tc_room.configure(text="")
+        self.tc_members.configure(text="")
 
     def _room_create(self):
         if getattr(self, "_room_busy", False):
