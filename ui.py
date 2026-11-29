@@ -439,6 +439,22 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 self.dnd_bind("<<Drop>>", self._on_drop)
             except Exception:
                 pass
+        # ---- 底部总下载进度（全局）----
+        self.gbar = ctk.CTkFrame(self, height=30, fg_color=BG_CARD, corner_radius=0)
+        self.gbar.pack(side="bottom", fill="x")
+        self.gbar_lbl = ctk.CTkLabel(self.gbar, text="就绪", anchor="w",
+                                     font=("Microsoft YaHei", 10),
+                                     text_color=TEXT_DIM)
+        self.gbar_lbl.pack(side="left", padx=10)
+        self.gbar_prog = ctk.CTkProgressBar(self.gbar, height=6, corner_radius=3,
+                                            progress_color=ACCENT)
+        self.gbar_prog.pack(side="left", fill="x", expand=True, padx=8)
+        self.gbar_prog.set(0)
+        self.gbar_pct = ctk.CTkLabel(self.gbar, text="", width=54, anchor="e",
+                                     font=("Microsoft YaHei", 10),
+                                     text_color=TEXT_SUB)
+        self.gbar_pct.pack(side="left", padx=(0, 10))
+
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
         core.MODE = "msa" if self.cfg.get("mode") == "正版" else "offline"
@@ -915,6 +931,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       fg_color="transparent", hover_color="#232838", border_width=1,
                       border_color="#2E3448", font=("Segoe UI", 12),
                       command=self._add_instance).pack(side="left", padx=3)
+
+        ctk.CTkButton(top, text="基岩版", width=76, height=32, corner_radius=8,
+                      fg_color="#2E7D5B", hover_color="#256B4D",
+                      font=("Microsoft YaHei", 12), text_color="#E8F5EE",
+                      command=self._launch_bedrock).pack(side="left", padx=4)
 
         ctk.CTkButton(top, text="浏览器", width=80, height=32, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
@@ -4819,7 +4840,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._ms_login()
 
     def _dl_set_progress(self, frac, text="下载中"):
-        """更新下载页进度条 + 状态文字（页面没建时安全跳过）"""
+        """更新下载页进度条 + 状态文字（同时同步底部总进度/悬浮球）"""
+        try:
+            self._set_global_progress(frac=frac, text=text)
+        except Exception:
+            pass
         def apply():
             try:
                 if hasattr(self, "dl_progress"):
@@ -6738,6 +6763,101 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         else:
             ids = ids[:400]
         self._set_version_list(ids, latest)
+
+    def _launch_bedrock(self):
+        """启动基岩版（Windows 商店版）：只需微软账号，不需要拥有 Java 版"""
+        if not messagebox.askyesno(
+                "启动基岩版",
+                "将打开系统里安装的 Minecraft 基岩版（Windows 商店版）。\n\n"
+                "要求：\n"
+                "· 一个微软账号（登录 Xbox 用）\n"
+                "· 不需要拥有 Java 版\n"
+                "· 电脑上已安装基岩版\n\n"
+                "没装的话会跳到商店页面。现在打开吗？"):
+            return
+        try:
+            import os
+            os.startfile("minecraft://")
+            self._log("已尝试启动基岩版（minecraft://）")
+        except Exception as e:
+            self._log(f"直接启动失败：{e}")
+            try:
+                import webbrowser
+                webbrowser.open("ms-windows-store://pdp/?productid=9NBLGGH2JHXJ")
+                messagebox.showinfo(
+                    "没有检测到基岩版",
+                    "你的电脑上可能没装基岩版，已帮你打开微软商店页面。\n\n"
+                    "装好后回来点「基岩版」就能直接启动。")
+            except Exception as e2:
+                messagebox.showerror("打开失败", f"{e}\n{e2}")
+
+    def _set_global_progress(self, frac=None, text=None, done=None, total=None):
+        """底部总进度条 + 悬浮小球（线程安全）"""
+        def apply():
+            try:
+                if frac is not None:
+                    self.gbar_prog.set(max(0.0, min(1.0, frac)))
+                    self.gbar_pct.configure(text=f"{frac*100:.1f}%")
+                if text is not None:
+                    self.gbar_lbl.configure(text=text, text_color=TEXT_SUB)
+                if done is not None and total:
+                    mb1 = done / 1048576
+                    mb2 = total / 1048576
+                    self.gbar_lbl.configure(text=f"{text or '下载中'}  {mb1:.1f}/{mb2:.1f} MB")
+            except Exception:
+                pass
+        self._ui(apply)
+        # 悬浮球
+        try:
+            if frac is not None:
+                if frac >= 0.999:
+                    self._ui(self._ball_hide)
+                else:
+                    self._ui(lambda: self._ball_update(frac, text or ""))
+        except Exception:
+            pass
+
+    def _ball_update(self, frac, text=""):
+        """底部悬浮小球：显示总下载百分比（可拖动）"""
+        try:
+            if not hasattr(self, "_ball") or self._ball is None or not self._ball.winfo_exists():
+                w = self._ball = ctk.CTkToplevel(self)
+                w.overrideredirect(True)
+                w.attributes("-topmost", True)
+                w.configure(fg_color=ACCENT)
+                w.geometry("96x96+%d+%d" % (self.winfo_screenwidth() - 130,
+                                            self.winfo_screenheight() - 180))
+                self._ball_lbl = ctk.CTkLabel(w, text="0%", font=("Microsoft YaHei", 16, "bold"),
+                                              text_color="#FFFFFF", fg_color="transparent")
+                self._ball_lbl.pack(expand=True, fill="both")
+                self._ball_tip = ctk.CTkLabel(w, text="", font=("Microsoft YaHei", 8),
+                                              text_color="#EAF3FF", fg_color="transparent")
+                self._ball_tip.pack(side="bottom", pady=(0, 6))
+                for widget in (w, self._ball_lbl, self._ball_tip):
+                    widget.bind("<Button-1>", self._ball_drag_start)
+                    widget.bind("<B1-Motion>", self._ball_drag)
+            self._ball_lbl.configure(text=f"{frac*100:.0f}%")
+            self._ball_tip.configure(text=(text or "")[:10])
+            self._ball.deiconify()
+        except Exception:
+            pass
+
+    def _ball_drag_start(self, e):
+        self._ball_dx, self._ball_dy = e.x_root - self._ball.winfo_x(), e.y_root - self._ball.winfo_y()
+
+    def _ball_drag(self, e):
+        try:
+            self._ball.geometry(f"+{e.x_root - self._ball_dx}+{e.y_root - self._ball_dy}")
+        except Exception:
+            pass
+
+    def _ball_hide(self):
+        try:
+            if getattr(self, "_ball", None) and self._ball.winfo_exists():
+                self._ball.destroy()
+        except Exception:
+            pass
+        self._ball = None
 
     def _open_url(self, url):
         try:
