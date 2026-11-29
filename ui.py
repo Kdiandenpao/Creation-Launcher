@@ -1949,7 +1949,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         rsl_card.pack(fill="x", padx=8, pady=(4, 8))
         rsl_head = ctk.CTkFrame(rsl_card, fg_color="transparent")
         rsl_head.pack(fill="x", padx=16, pady=(12, 2))
-        ctk.CTkLabel(rsl_head, text="红石联机（模组）", anchor="w",
+        ctk.CTkLabel(rsl_head, text="红石联机 Mod（/rs）", anchor="w",
                      font=("Microsoft YaHei", 14, "bold"),
                      text_color=TEXT_STRONG).pack(side="left")
         ctk.CTkLabel(rsl_head, text="游戏内 /rs 开隧道 · 直连", anchor="w",
@@ -1979,6 +1979,52 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       command=lambda: self._open_url(
                           "https://modrinth.com/mod/redstoneonline")
                       ).pack(side="left", padx=8)
+
+        # ---- 红石联机（雷石东联机器）----
+        rl_card = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
+        rl_card.pack(fill="x", padx=8, pady=(4, 8))
+        rl_head = ctk.CTkFrame(rl_card, fg_color="transparent")
+        rl_head.pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(rl_head, text="红石联机（雷石东联机器）", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color=TEXT_STRONG).pack(side="left")
+        ctk.CTkLabel(rl_head, text="红石皮肤站出品 · P2P 直连", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color="#3FB950").pack(side="left", padx=8)
+
+        ctk.CTkLabel(rl_card, anchor="w", justify="left", wraplength=780,
+                     text="独立的小工具（不是模组）：房主填 localhost:端口 → 启动联机 → "
+                          "把「设备代码 + 连接密码」发给朋友；朋友填代码加入即可。\n"
+                          "官方下载页需要自己点进去下载（我们这边下载域名连不上）。",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+
+        self.rl_status = ctk.CTkLabel(rl_card, text="未指定程序", anchor="w",
+                                      font=("Microsoft YaHei", 11),
+                                      text_color=TEXT_SUB)
+        self.rl_status.pack(fill="x", padx=16, pady=(0, 6))
+        try:
+            if self.cfg.get("redstone_link_exe"):
+                self.rl_status.configure(text=f"已指定：{Path(self.cfg['redstone_link_exe']).name}",
+                                         text_color="#3FB950")
+        except Exception:
+            pass
+
+        rl_row = ctk.CTkFrame(rl_card, fg_color="transparent")
+        rl_row.pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkButton(rl_row, text="打开官方下载页", width=140, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: self._open_url("https://mcskin.cn")
+                      ).pack(side="left")
+        ctk.CTkButton(rl_row, text="选择已下载的程序", width=150, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=self._rsl_tool_pick).pack(side="left", padx=8)
+        ctk.CTkButton(rl_row, text="启动红石联机", width=120, height=30,
+                      corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=self._rsl_tool_launch).pack(side="left")
 
         # ---- 创建房间 ----
         card1 = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
@@ -2198,6 +2244,37 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         except Exception:
             pass
         return (self.cfg.get("player") or "Player")[:16]
+
+    def _rsl_tool_pick(self):
+        """选择用户自己下载好的红石联机程序"""
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(
+            title="选择红石联机程序（redstone-link*.exe）",
+            filetypes=[("程序", "*.exe"), ("所有文件", "*.*")])
+        if not p:
+            return
+        self.cfg["redstone_link_exe"] = p
+        save_cfg(self.cfg)
+        self.rl_status.configure(text=f"已指定：{Path(p).name}", text_color="#3FB950")
+        self._log(f"红石联机程序：{p}")
+
+    def _rsl_tool_launch(self):
+        """启动红石联机（外部程序）"""
+        p = self.cfg.get("redstone_link_exe") or ""
+        if not p or not Path(p).exists():
+            messagebox.showinfo(
+                "还没指定程序",
+                "先点「打开官方下载页」下载红石联机，\n"
+                "下载后点「选择已下载的程序」指定它的 exe。")
+            return
+        try:
+            import subprocess
+            subprocess.Popen([p], cwd=str(Path(p).parent),
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+            self._log(f"已启动红石联机：{p}")
+            self.rl_status.configure(text="已启动红石联机", text_color="#3FB950")
+        except Exception as e:
+            messagebox.showerror("启动失败", str(e))
 
     def _rsl_install(self):
         """下载红石联机模组到当前版本的 mods 目录"""
