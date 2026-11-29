@@ -84,3 +84,14 @@ account.json.migrated
 board_ids.json
 machine_fp.json
 saved_accounts.json
+
+# 本地杂项
+config-backup*.json
+icon-*.ico
+icon-*.png
+!icon.png
+!icon.ico
+!icon-custom.png
+downloads/
+sunrise/
+*.zip
