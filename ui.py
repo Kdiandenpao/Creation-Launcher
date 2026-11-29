@@ -345,6 +345,16 @@ class Tooltip:
             self._job = None
 
     def _show(self):
+        """安全包装：窗口被销毁时可能抛 TclError，直接忽略"""
+        try:
+            self._show_impl()
+        except Exception:
+            try:
+                self.tip = None
+            except Exception:
+                pass
+
+    def _show_impl(self):
 
         if self.tip or not self.text:
             return
