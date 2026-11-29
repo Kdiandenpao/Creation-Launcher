@@ -4513,12 +4513,28 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             out = dest / f["name"]
             if not quiet:
                 self.mod_q.put(("mstatus", f"下载 {f['name']} → {label}", "#E0A800"))
+            _st = {"t0": time.time(), "last": 0.0, "last_d": 0}
+
             def _prog(d, t):
                 frac = (d / t) if t else 0
                 self.mod_q.put(("mprog", frac))
-                # 同步底部总进度 + 任务栏小横杠
                 self._set_global_progress(frac=frac, text=f["name"], done=d, total=t)
-            ok = fastdl.download(f["url"], out, progress=_prog)
+                # 每 0.5 秒报一次速度
+                now = time.time()
+                if now - _st["last"] >= 0.5:
+                    dt = now - (_st["t0"] if _st["last"] == 0 else _st["last"])
+                    dd = d - _st["last_d"]
+                    _st["last"], _st["last_d"] = now, d
+                    sp = dd / dt if dt > 0 else 0
+                    unit = "MB/s" if sp >= 1048576 else "KB/s"
+                    val = sp / 1048576 if sp >= 1048576 else sp / 1024
+                    self.mod_q.put(("mstatus",
+                                    f"{f['name']}  {d/1048576:.1f}/{t/1048576:.1f} MB  "
+                                    f"{val:.1f} {unit}  {frac*100:.0f}%", "#E0A800"))
+                elif _st["last"] == 0 and d:
+                    _st["t0"] = now
+
+            ok = fastdl.download(f["url"], out, connections=32, progress=_prog)
             if ok:
                 self._set_global_progress(frac=1.0, text=f"{f['name']} 下载完成")
                 self.mod_q.put(("mstatus",
