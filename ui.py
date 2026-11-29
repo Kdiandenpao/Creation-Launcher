@@ -144,6 +144,22 @@ ACCENT = "#4C8DFF"
 ACCENT_PRESETS = {"蓝": "#4C8DFF", "绿": "#3FB950", "紫": "#8A5CF6",
                   "橙": "#F0883E", "红": "#E5484D", "青": "#22D3EE"}
 
+# ---- 启动时立刻应用配色（保证重启一定生效）----
+try:
+    import json as _j, os as _o
+    _boot_theme = _j.load(open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "config.json"),
+                               encoding="utf-8"))
+    if _boot_theme.get("light"):
+        BG_MAIN = "#F2F4F7"; BG_CARD = "#FFFFFF"; BG_INPUT = "#E9EDF2"
+        BG_BTN = "#DDE3EA"; BG_BTN_HOVER = "#CBD3DD"
+        TEXT_MAIN = "#1F2328"; TEXT_STRONG = "#111418"
+        TEXT_SUB = "#4B5563"; TEXT_DIM = "#6B7280"; TEXT_FAINT = "#9AA3AF"
+    _acc = _boot_theme.get("accent")
+    if _acc in ACCENT_PRESETS:
+        ACCENT = ACCENT_PRESETS[_acc]; ACCENT_HOVER = ACCENT
+except Exception:
+    pass
+
 # 背景调色板（默认深色）
 BG_MAIN = "#0D0F14"     # 窗口底
 BG_CARD = "#181B23"     # 卡片
