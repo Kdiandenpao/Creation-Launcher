@@ -1,4 +1,6 @@
-# CL 创造启动器（Beta）
+# CL 创造启动器（Beta2.0）
+
+> 📝 本次更新内容见 [UPDATE-Beta2.0.md](UPDATE-Beta2.0.md)
 
 ## ⬇️ 下载
 
