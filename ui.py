@@ -2012,6 +2012,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                     index="downloads")
                 res.sort(key=lambda x: x.get("downloads", 0), reverse=True)
                 self._annotate_items(res)
+                for r in res:
+                    if not r.get("meta"):
+                        r["meta"] = "整合包 · 加载器见详情"
                 self.mod_q.put(("mp_results", res))
             except Exception as e:
                 self.mod_q.put(("mp_status", f"❌ 加载失败：{e}", DANGER))
@@ -4021,6 +4024,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     for r in res:
                         r["note"] = note
                 self._annotate_items(res)
+                # 兜底：拿不到项目信息时，用当前筛选条件补上
+                ld_cn = self.LOADER_CN.get((loader or "").lower(), loader or "")
+                for r in res:
+                    if not r.get("meta"):
+                        bits = []
+                        if ld_cn and ld_cn not in ("全部加载器", "全部"):
+                            bits.append(ld_cn)
+                        if mc:
+                            bits.append(f"MC {mc}")
+                        r["meta"] = " · ".join(bits)
                 self.mod_q.put(("results", res))
             except Exception as e:
                 self.mod_q.put(("mstatus", f"❌ 搜索失败：{e}", DANGER))
