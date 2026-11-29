@@ -62,7 +62,7 @@ ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
 CFG_PATH = apppaths.app_dir() / "config.json"
-APP_VERSION = "Beta2.0"
+APP_VERSION = "Beta2.0.1"
 
 
 def _write_crash(exc_type, exc, tb, where="运行"):
@@ -1013,7 +1013,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         logo_box.pack_propagate(False)
         ctk.CTkLabel(logo_box, text="CL", font=("Segoe UI", 20, "bold"),
                      text_color=ACCENT, height=22).pack()
-        ctk.CTkLabel(logo_box, text="Beta2.0", font=("Segoe UI", 8, "bold"),
+        ctk.CTkLabel(logo_box, text="Beta2.0.1", font=("Segoe UI", 8, "bold"),
                      text_color=ACCENT, height=12).pack()
 
         ctk.CTkLabel(top, text="实例", font=("Segoe UI", 12),
