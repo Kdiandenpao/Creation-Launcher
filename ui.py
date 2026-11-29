@@ -2015,6 +2015,26 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                         "会显示正版名字和 UUID\n"
                                         "离线模式无法通过验证")
 
+        # ===== 三个联机方案分页 =====
+        room_tabs = ctk.CTkTabview(p, fg_color="transparent",
+                                   segmented_button_selected_color=ACCENT,
+                                   segmented_button_fg_color=BG_CARD,
+                                   segmented_button_unselected_color=BG_CARD)
+        room_tabs.pack(fill="both", expand=True, pady=(2, 6))
+        tab_tc = room_tabs.add("陶瓦联机")
+        tab_rsl = room_tabs.add("红石联机")
+        tab_direct = room_tabs.add("直连房间")
+
+        def _scrolled(parent):
+            f = ctk.CTkScrollableFrame(parent, fg_color="transparent")
+            f.pack(fill="both", expand=True)
+            return f
+
+        _p_tc = _scrolled(tab_tc)
+        _p_rsl = _scrolled(tab_rsl)
+        _p_direct = _scrolled(tab_direct)
+        p = _p_tc
+
         # ---- 陶瓦联机（推荐）----
         tc_card = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
         tc_card.pack(fill="x", padx=8, pady=(4, 8))
@@ -2164,6 +2184,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
                       font=("Microsoft YaHei", 11, "bold"),
                       command=self._rsl_tool_launch).pack(side="left")
+
+        p = _p_direct
 
         # ---- 创建房间 ----
         card1 = ctk.CTkFrame(p, corner_radius=12, fg_color=BG_CARD)
@@ -6737,6 +6759,27 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         for w in self.vlist.winfo_children():
             w.destroy()
         self.vrows.clear()
+
+        # 卡片模式
+        if self._dl_is_cards():
+            vdir0 = core.MC_DIR / "versions"
+            items = []
+            for vid in ids:
+                is_latest = vid == (latest.get("release") if latest else "")
+                installed = (vdir0 / vid / f"{vid}.json").exists()
+                items.append({
+                    "id": vid, "slug": vid,
+                    "title": vid + ("  ★" if is_latest else ""),
+                    "desc": ("✅ 已安装" if installed else "未安装") +
+                            " · 点「选择」后在右侧选加载器下载",
+                    "downloads": 0, "source": "官方源",
+                })
+            self._dl_render(self.vlist, items,
+                            install_cb=lambda it: self._choose_version(it["id"]),
+                            install_text="选择", emoji="🎮")
+            self.dl_status.configure(text=f"共 {len(ids)} 个正式版（卡片模式）", text_color=OK)
+            return
+
         vdir = core.MC_DIR / "versions"
         for vid in ids:
             row = ctk.CTkFrame(self.vlist, fg_color=BG_CARD, corner_radius=8, height=34)
