@@ -1158,7 +1158,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       corner_radius=8, fg_color="#2E7D5B", hover_color="#256B4D",
                       font=("Microsoft YaHei", 11), text_color="#E8F5EE",
                       command=self._launch_bedrock).pack(side="left")
-        ctk.CTkLabel(bed_row, text="只需微软账号，不需要 Java 版",
+        ctk.CTkLabel(bed_row, text="只需要微软账号，不需要正版游戏",
                      anchor="w", font=("Microsoft YaHei", 9),
                      text_color=TEXT_DIM).pack(side="left", padx=8)
 
@@ -6776,7 +6776,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 "将打开系统里安装的 Minecraft 基岩版（Windows 商店版）。\n\n"
                 "要求：\n"
                 "· 一个微软账号（登录 Xbox 用）\n"
-                "· 不需要拥有 Java 版\n"
+                "· 不需要正版游戏（没有 Java 版也能玩）\n"
                 "· 电脑上已安装基岩版\n\n"
                 "没装的话会跳到商店页面。现在打开吗？"):
             return
