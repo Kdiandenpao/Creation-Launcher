@@ -438,6 +438,17 @@ def tip(widget, text):
     Tooltip(widget, text)
     return widget
 
+def _apply_palette(cfg):
+    """按配置切换深/浅色底与文字色（重启后生效）"""
+    global BG_MAIN, BG_CARD, BG_INPUT, BG_BTN, BG_BTN_HOVER, TEXT_MAIN, TEXT_STRONG, TEXT_SUB, TEXT_DIM, TEXT_FAINT
+    if not (cfg or {}).get("light"):
+        return
+    BG_MAIN = "#F2F4F7"; BG_CARD = "#FFFFFF"; BG_INPUT = "#E9EDF2"
+    BG_BTN = "#DDE3EA"; BG_BTN_HOVER = "#CBD3DD"
+    TEXT_MAIN = "#1F2328"; TEXT_STRONG = "#111418"
+    TEXT_SUB = "#4B5563"; TEXT_DIM = "#6B7280"; TEXT_FAINT = "#9AA3AF"
+
+
 def _apply_accent(cfg):
     """按配置覆盖全局主题色（重启生效）"""
     global ACCENT, ACCENT_HOVER
@@ -459,6 +470,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             except Exception:
                 self.TkdndVersion = None
         self.cfg = load_cfg()
+        _apply_palette(self.cfg)
         _apply_accent(self.cfg)
         self.selected = None
         self.proc = None
@@ -1113,17 +1125,27 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 if isinstance(w, ctk.CTkButton) and w.cget("text") != "跳过教程":
                     w.destroy()
             if i == 2:
-                # 主题色
-                ctk.CTkLabel(row, text="主题色：", font=("Microsoft YaHei", 9),
-                             text_color=TEXT_DIM).pack(side="right", padx=(0, 2))
-                for cname, cval in reversed(list(ACCENT_PRESETS.items())):
-                    ctk.CTkButton(row, text=cname, width=44, height=28, corner_radius=14,
-                                  fg_color=cval, hover_color=cval,
+                for w in getattr(self, "_wiz_crow", [None])[:0]:
+                    pass
+                try:
+                    if getattr(self, "_wiz_crow_frame", None) is not None:
+                        self._wiz_crow_frame.destroy()
+                except Exception:
+                    pass
+                self._wiz_crow_frame = ctk.CTkFrame(box, fg_color="transparent")
+                self._wiz_crow_frame.pack(side="bottom", fill="x", padx=20, pady=(0, 4))
+                ctk.CTkLabel(self._wiz_crow_frame, text="主题色：", font=("Microsoft YaHei", 9),
+                             text_color=TEXT_DIM).pack(side="left")
+                for cname, cval in ACCENT_PRESETS.items():
+                    ctk.CTkButton(self._wiz_crow_frame, text=cname, width=52, height=26,
+                                  corner_radius=13, fg_color=cval, hover_color=cval,
                                   font=("Microsoft YaHei", 9),
                                   command=lambda n=cname: (self.cfg.__setitem__("accent", n),
-                                                     save_cfg(self.cfg),
-                                                     messagebox.askyesno("应用主题色", f"切换到「{n}」并重启启动器？") and self._apply_theme_now())
-                                  ).pack(side="right", padx=2)
+                                                           save_cfg(self.cfg),
+                                                           messagebox.askyesno("应用主题色", f"切换到「{n}」并重启启动器？")
+                                                           and self._apply_theme_now())
+                                  ).pack(side="left", padx=3)
+                # 主题色
                 ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
                               fg_color=ACCENT, hover_color=ACCENT_HOVER,
                               font=("Microsoft YaHei", 10),
