@@ -1776,6 +1776,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Microsoft YaHei", 10),
                       command=lambda: self._show_recommend("modpack")).pack(side="left")
+        ctk.CTkButton(top, text="导入本地", width=90, height=30, corner_radius=8,
+                      fg_color="#8A5CF6", hover_color="#7C4DFF",
+                      font=("Microsoft YaHei", 10, "bold"),
+                      command=self._mp_import_local).pack(side="left", padx=6)
 
         self.mp_status = ctk.CTkLabel(parent, text="整合包 = 加载器 + 一堆模组 + 配置，一键装好",
                                       anchor="w", font=("Microsoft YaHei", 10),
@@ -1786,6 +1790,74 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         self.mp_list.pack(fill="both", expand=True)
         self._mp_rows = []
         self._mp_busy = False
+
+    def _mp_import_local(self):
+        """导入本地整合包（.mrpack / .zip）"""
+        from tkinter import filedialog
+        path = filedialog.askopenfilename(
+            title="选择整合包文件",
+            filetypes=[("整合包", "*.mrpack *.zip"), ("所有文件", "*.*")])
+        if not path:
+            return
+        src = Path(path)
+        name = src.stem.replace(" ", "-")[:40]
+        self.mp_status.configure(text=f"正在解析 {src.name} …", text_color="#E0A800")
+        self._log(f"开始导入本地整合包：{src}")
+
+        def work():
+            try:
+                import zipfile
+                import json as _json
+                import shutil
+                import modpack as mp
+
+                if mp.is_mrpack(src):
+                    info = mp.parse(src)
+                    mc = info.get("mc") or ""
+                    loader = (info.get("loader") or "").replace("-", "")
+                    self.mod_q.put(("mp_status",
+                                    f"是 .mrpack：{mc} / {loader}，开始安装…", "#E0A800"))
+                    self._install_mrpack(src, name)
+                    return
+
+                with zipfile.ZipFile(src) as zf:
+                    names = zf.namelist()
+                    if "manifest.json" in names:
+                        man = _json.loads(zf.read("manifest.json").decode("utf-8", "replace"))
+                        mc = (man.get("minecraft") or {}).get("version", "?")
+                        mods = len((man.get("files") or []))
+                        self.mod_q.put(("mp_status",
+                                        f"CurseForge 整合包：MC {mc}，{mods} 个模组", "#3FB950"))
+                        self.mod_q.put(("mp_status",
+                                        "CF 包需联网按清单下载，暂不自动装；"
+                                        "可解压后把 mods 拖进模组页", "#E0A800"))
+                        return
+
+                dest = Path(core.MC_DIR) / "versions" / name
+                if dest.exists():
+                    self.mod_q.put(("mp_status", f"❌ 版本目录已存在：{name}", DANGER))
+                    return
+                dest.mkdir(parents=True, exist_ok=True)
+                with zipfile.ZipFile(src) as zf:
+                    tops = {n.split("/")[0] for n in names if "/" in n}
+                    strip = len(tops) == 1
+                    for n in names:
+                        if n.endswith("/"):
+                            continue
+                        rel = n.split("/", 1)[1] if strip and "/" in n else n
+                        target = dest / rel
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with zf.open(n) as fp, open(target, "wb") as out:
+                            shutil.copyfileobj(fp, out)
+                self.mod_q.put(("mp_status", f"✅ 已导入为版本「{name}」", "#3FB950"))
+                self.mod_q.put(("mp_status", "去「启动」页左侧选择它即可启动", TEXT_DIM))
+                self.q.put(f"本地整合包已导入：{name}")
+            except Exception as e:
+                import traceback
+                self.mod_q.put(("mp_status", f"❌ 导入失败：{e}", DANGER))
+                self.q.put("导入失败：" + str(traceback.format_exc().splitlines()[-1]))
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _mp_search(self, query):
         query = (query or "").strip()
