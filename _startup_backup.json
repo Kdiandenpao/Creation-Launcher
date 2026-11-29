@@ -1,0 +1,6 @@
+﻿{
+    "QuarkUpdaterTaskUser1.0.0.23":  "\"C:\\Users\\52027\\AppData\\Local\\QuarkUpdater\\QuarkUpdater\\1.0.0.23\\updater.exe\" --wake --enable-logging --vmodule=*/components/winhttp/*=1,*/components/update_client/*=2,*/chrome/updater/*=2,*/chrome/updater/quark/*=2,*/quark/utils/*=2",
+    "Ollama":  "\"C:\\Users\\52027\\AppData\\Local\\Programs\\Ollama\\ollama app.exe\"",
+    "quark":  "\"C:\\Users\\52027\\AppData\\Local\\Programs\\Quark\\quark.exe\" --launch-from=loginitem",
+    "MicrosoftEdgeAutoLaunch_920EE89BDADCFE0CA592331298FF14C5":  "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --no-startup-window --win-session-start"
+}
