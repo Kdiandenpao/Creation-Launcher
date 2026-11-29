@@ -6700,6 +6700,36 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         msv_seg.configure(command=_save_msv)
         msv_seg.pack(fill="x", padx=16, pady=(0, 10))
 
+        ctk.CTkLabel(ui_box, text="背景配色", anchor="w",
+                     font=("Microsoft YaHei", 11), text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(8, 2))
+        _bgh = ctk.StringVar(value=("浅色" if self.cfg.get("light") else "深灰"))
+        bg_seg = ctk.CTkSegmentedButton(ui_box, values=["深灰", "浅色"], variable=_bgh,
+                                        height=30, font=("Microsoft YaHei", 10),
+                                        selected_color=ACCENT, selected_hover_color=ACCENT_HOVER)
+
+        def _save_bg(v):
+            self.cfg["light"] = (v == "浅色")
+            save_cfg(self.cfg)
+            if messagebox.askyesno("应用配色", f"切换到「{v}」并重启启动器？"):
+                self._apply_theme_now()
+        bg_seg.configure(command=_save_bg)
+        bg_seg.pack(fill="x", padx=16, pady=(0, 8))
+
+        ctk.CTkLabel(ui_box, text="按键主题色", anchor="w",
+                     font=("Microsoft YaHei", 11), text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(2, 2))
+        acc_row = ctk.CTkFrame(ui_box, fg_color="transparent")
+        acc_row.pack(fill="x", padx=16, pady=(0, 10))
+        for cname, cval in ACCENT_PRESETS.items():
+            ctk.CTkButton(acc_row, text=cname, width=52, height=28, corner_radius=14,
+                          fg_color=cval, hover_color=cval,
+                          font=("Microsoft YaHei", 9),
+                          command=lambda n=cname: (self.cfg.__setitem__("accent", n),
+                                                   save_cfg(self.cfg),
+                                                   messagebox.askyesno("应用主题色", f"切换到「{n}」并重启？")
+                                                   and self._apply_theme_now())
+                          ).pack(side="left", padx=3)
+
+
         # ---- 关于 / 支持作者 ----
         about_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
         about_box.pack(fill="x", padx=20, pady=(0, 8))
