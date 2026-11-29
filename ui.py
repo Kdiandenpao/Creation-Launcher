@@ -141,6 +141,8 @@ def _child_cmd(arg):
     script = {"--login": "login_window.py", "--browser": "browser_window.py"}[arg]
     return [str(_child_python()), str(Path(__file__).with_name(script))]
 ACCENT = "#4C8DFF"
+ACCENT_PRESETS = {"蓝": "#4C8DFF", "绿": "#3FB950", "紫": "#8A5CF6",
+                  "橙": "#F0883E", "红": "#E5484D", "青": "#22D3EE"}
 
 # 背景调色板（默认深色）
 BG_MAIN = "#0D0F14"     # 窗口底
@@ -436,6 +438,17 @@ def tip(widget, text):
     Tooltip(widget, text)
     return widget
 
+def _apply_accent(cfg):
+    """按配置覆盖全局主题色（重启生效）"""
+    global ACCENT, ACCENT_HOVER
+    name = (cfg or {}).get("accent") or "蓝"
+    col = ACCENT_PRESETS.get(name)
+    if not col:
+        return
+    ACCENT = col
+    ACCENT_HOVER = col
+
+
 class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
     def __init__(self):
         super().__init__()
@@ -446,6 +459,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             except Exception:
                 self.TkdndVersion = None
         self.cfg = load_cfg()
+        _apply_accent(self.cfg)
         self.selected = None
         self.proc = None
         self.q = queue.Queue()
@@ -1081,6 +1095,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 if isinstance(w, ctk.CTkButton) and w.cget("text") != "跳过教程":
                     w.destroy()
             if i == 2:
+                # 主题色
+                ctk.CTkLabel(row, text="主题色：", font=("Microsoft YaHei", 9),
+                             text_color=TEXT_DIM).pack(side="right", padx=(0, 2))
+                for cname, cval in reversed(list(ACCENT_PRESETS.items())):
+                    ctk.CTkButton(row, text=cname, width=44, height=28, corner_radius=14,
+                                  fg_color=cval, hover_color=cval,
+                                  font=("Microsoft YaHei", 9),
+                                  command=lambda n=cname: (self.cfg.__setitem__("accent", n),
+                                                           save_cfg(self.cfg),
+                                                           self._log(f"主题色：{n}（重启后生效）"))
+                                  ).pack(side="right", padx=2)
                 ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
                               fg_color=ACCENT, hover_color=ACCENT_HOVER,
                               font=("Microsoft YaHei", 10),
