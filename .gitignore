@@ -1,0 +1,79 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 打包产物
+build/
+dist/
+*.spec
+
+# 导出/发布
+exports/
+
+# 运行时数据（本地才有，不进仓库）
+servers/
+logs/
+crashes/
+videos/
+runtime/
+libraries/
+assets/
+versions/
+saves/
+mods/
+resourcepacks/
+shaderpacks/
+datapacks/
+
+# 本地配置与凭据（重要！）
+config.json
+account.json
+board_ids.json
+translate_cache.json
+machine_fp.json
+*.log
+*.dat
+
+# 临时/测试文件
+_*.py
+_*.png
+_*.bin
+_speedtest*.bin
+*.tmp
+*.bak
+*backup*.py
+
+# 系统
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 测试/临时目录与文件
+_icontest/
+_tunnel/
+_temp/
+compare*.png
+_edge_*.png
+_fix_*.png
+_final_*.png
+_smooth_*.png
+_splash*.png
+_preview_*.png
+icon-*.png
+!icon.png
+!icon.ico
+!icon-custom.png
+icon-versions.md
+bore*.exe
+*.exe
+*.zip
+*.ico.bak
+
+# 个人规则（他人可自行创建）
+auto_reply.json
