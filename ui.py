@@ -389,10 +389,22 @@ class Tooltip:
         if x < 10:
             x = 10
 
+        # 先定位，再真正 map 一次，确保位置生效（否则会停在左上角）
+        self.tip.geometry(f"+{int(x)}+{int(y)}")
+        try:
+            self.tip.update_idletasks()
+            self.tip.update()
+        except Exception:
+            pass
         self.tip.geometry(f"+{int(x)}+{int(y)}")
         try:
             self.tip.attributes("-topmost", True)
             self.tip.lift()
+        except Exception:
+            pass
+        # 再补一次（部分 DPI 下第一次定位会被忽略）
+        try:
+            self.tip.after(20, lambda: self.tip.geometry(f"+{int(x)}+{int(y)}"))
         except Exception:
             pass
 
