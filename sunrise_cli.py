@@ -24,6 +24,12 @@ def find_launcher() -> Path | None:
                 cands += [p / n for n in EXE_NAMES]
     except Exception:
         pass
+    # 内置优先（打包时随启动器一起带的）
+    bundled = [
+        apppaths.app_dir() / "rust" / "sunrise-launcher.exe",
+        apppaths.res_dir() / "rust" / "sunrise-launcher.exe",
+        Path(r"D:\CL-Launcher\rust\sunrise-launcher.exe"),
+    ]
     cands += [
         Path(r"D:\Sunrise Launcher\sunrise-launcher.exe"),
         Path.home() / "AppData/Local/Programs/Sunrise/sunrise-launcher.exe",
@@ -31,7 +37,7 @@ def find_launcher() -> Path | None:
         Path(r"C:\Program Files\Sunrise\sunrise-launcher.exe"),
         apppaths.app_dir() / "Sunrise" / "sunrise-launcher.exe",
     ]
-    for c in cands:
+    for c in bundled + cands:
         if c and Path(c).exists():
             return Path(c)
     return None

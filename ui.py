@@ -7035,7 +7035,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_DIM).pack(side="left", padx=8)
 
         ctk.CTkLabel(rust_box, anchor="w", justify="left",
-                     text="官方要求（原文提炼）：\n"
+                     text="✅ 本启动器已内置 Horizon 官方启动器（rust/sunrise-launcher.exe），"
+                          "不用再去 GitHub 下载。\n"
+                          "⚠️ 不含游戏文件：首次用它打开后，在它里面下载 26.3 即可。\n\n"
+                          "官方要求（原文提炼）：\n"
                           "· Windows 10 或 11，显卡需支持 Vulkan 或 DirectX 12\n"
                           "· 需要一个拥有 Minecraft: Java Edition 的微软账号（启动器里登录）\n"
                           "· 需要你自己的 Java 版 26.3 游戏文件（sunrise-prepare 从你本地转换）\n"

@@ -252,3 +252,12 @@ def run_installer(setup: Path, log=print, silent=False):
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     log(f"安装程序退出码: {p.returncode}")
     return p.returncode
+
+
+def bundled_launcher():
+    """内置的 Horizon 启动器（打包时放在 rust/ 目录）"""
+    for base in (apppaths.app_dir(), apppaths.res_dir()):
+        p = Path(base) / "rust" / "sunrise-launcher.exe"
+        if p.exists():
+            return p
+    return None
