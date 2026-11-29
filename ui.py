@@ -5657,8 +5657,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ctk.CTkLabel(ui_box, text="界面", anchor="w",
                      font=("Microsoft YaHei", 13, "bold"),
                      text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
-        ctk.CTkLabel(ui_box, text="下载页的列表样式", anchor="w",
-                     font=("Microsoft YaHei", 10),
+        ctk.CTkLabel(ui_box, text="游戏版本下载样式", anchor="w",
+                     font=("Microsoft YaHei", 11),
+                     text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(0, 2))
+        ctk.CTkLabel(ui_box, text="控制「下载 → 游戏版本」的列表外观（模组/资源包/光影包等其它下载列表也会跟随）",
+                     anchor="w", wraplength=760, justify="left",
+                     font=("Microsoft YaHei", 9),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 4))
         _dlv = ctk.StringVar(value=("卡片" if (self.cfg.get("dl_view") == "cards") else "列表"))
         dlv_seg = ctk.CTkSegmentedButton(
