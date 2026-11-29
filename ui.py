@@ -1022,6 +1022,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         except Exception:
             return False
 
+    def _apply_theme_now(self):
+        """保存主题并立刻重启自身（视觉上等同热切换）"""
+        save_cfg(self.cfg)
+        try:
+            import subprocess, sys
+            if getattr(sys, "frozen", False):
+                subprocess.Popen([sys.executable], close_fds=True)
+            else:
+                pyw = Path(sys.executable).with_name("pythonw.exe")
+                exe = str(pyw if pyw.exists() else sys.executable)
+                subprocess.Popen([exe, "ui.py"], cwd=str(apppaths.app_dir()), close_fds=True)
+        except Exception as e:
+            self._log(f"重启失败：{e}")
+        try:
+            os._exit(0)
+        except Exception:
+            pass
+
     def _onboarding(self):
         """首次启动向导：介绍 → 主题 → 账号 → 启动（可跳过）"""
         if self.cfg.get("onboarded"):
@@ -1103,18 +1121,20 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                   fg_color=cval, hover_color=cval,
                                   font=("Microsoft YaHei", 9),
                                   command=lambda n=cname: (self.cfg.__setitem__("accent", n),
-                                                           save_cfg(self.cfg),
-                                                           self._log(f"主题色：{n}（重启后生效）"))
+                                                     save_cfg(self.cfg),
+                                                     messagebox.askyesno("应用主题色", f"切换到「{n}」并重启启动器？") and self._apply_theme_now())
                                   ).pack(side="right", padx=2)
                 ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
                               fg_color=ACCENT, hover_color=ACCENT_HOVER,
                               font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("light", False), save_cfg(self.cfg), render())
+                              command=lambda: (self.cfg.__setitem__("light", False), save_cfg(self.cfg),
+                                               messagebox.askyesno("应用主题", "现在重启启动器让配色生效吗？") and self._apply_theme_now(), render())
                               ).pack(side="right", padx=4)
                 ctk.CTkButton(row, text="浅色", width=90, height=32, corner_radius=8,
                               fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                               font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("light", True), save_cfg(self.cfg), self._log("浅色主题将在重启后生效"), render())
+                              command=lambda: (self.cfg.__setitem__("light", True), save_cfg(self.cfg),
+                                               messagebox.askyesno("应用主题", "现在重启启动器让配色生效吗？") and self._apply_theme_now(), render())
                               ).pack(side="right", padx=4)
             elif i == 3:
                 ctk.CTkButton(row, text="离线登录", width=100, height=32, corner_radius=8,
