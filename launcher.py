@@ -163,19 +163,64 @@ LOG_DIR = Path(__file__).with_name("logs")
 CRASH_DIR = Path(__file__).with_name("crashes")
 
 # .minecraft 的标准子目录
-ACCOUNT_PATH = apppaths.app_dir() / "account.json"
-MODE = "offline"          # offline / msa
+# 账号分开存：微软一个文件、第三方一个文件，互不覆盖
+ACCOUNT_DIR = apppaths.app_dir()
+ACCOUNT_PATHS = {
+    "msa": ACCOUNT_DIR / "account_msa.json",
+    "3rd": ACCOUNT_DIR / "account_3rd.json",
+}
+ACCOUNT_PATH = ACCOUNT_PATHS["msa"]      # 兼容旧代码引用
+MODE = "offline"          # offline / msa / 3rd
 ISOLATION = "all"          # all / moddable / snapshot / both / off
 
 
-def load_account():
-    """读取正版账号（没有或损坏返回 None）"""
-    if not ACCOUNT_PATH.exists():
+def _migrate_legacy():
+    """把老的 account.json 迁移到新的分文件结构"""
+    legacy = ACCOUNT_DIR / "account.json"
+    if not legacy.exists():
+        return
+    try:
+        d = json.loads(legacy.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    key = "3rd" if d.get("mode") == "3rd" else "msa"
+    target = ACCOUNT_PATHS[key]
+    if not target.exists():
+        try:
+            target.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            # 迁移成功就把旧文件改名，避免"删了又被迁移回来"
+            legacy.rename(ACCOUNT_DIR / "account.json.migrated")
+        except Exception:
+            pass
+
+
+def load_account(mode=None):
+    """按模式读取账号（msa / 3rd）。没有或损坏返回 None"""
+    mode = mode or MODE
+    p = ACCOUNT_PATHS.get(mode)
+    if not p:
+        return None
+    if not p.exists():
+        _migrate_legacy()
+    if not p.exists():
         return None
     try:
-        return json.loads(ACCOUNT_PATH.read_text(encoding="utf-8"))
+        return json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+def save_account(acc):
+    """保存账号到对应文件（msa / 3rd 分开）"""
+    if not acc:
+        return False
+    key = "3rd" if acc.get("mode") == "3rd" else "msa"
+    try:
+        ACCOUNT_PATHS[key].write_text(
+            json.dumps(acc, ensure_ascii=False, indent=2), encoding="utf-8")
+        return True
+    except Exception:
+        return False
 
 
 def account_valid(acc) -> bool:
@@ -484,9 +529,16 @@ def build_cmd():
     natives_dir = vdir / f"{VERSION}-natives"
     extract_natives(natives, natives_dir)
 
-    # 选身份：正版优先（若选了 msa 且 token 有效）
-    acc = load_account() if MODE == "msa" else None
-    if acc and account_valid(acc):
+    # 选身份：微软正版 / 第三方（Yggdrasil）/ 离线
+    acc = load_account(MODE) if MODE in ("msa", "3rd") else None
+    yggdrasil_api = ""
+    if acc and acc.get("mode") == "3rd" and acc.get("access_token"):
+        username = acc.get("name") or PLAYER
+        uuid_str = (acc.get("uuid") or offline_uuid(username)).replace("-", "")
+        token = acc["access_token"]
+        utype = "mojang"
+        yggdrasil_api = acc.get("api") or ""
+    elif acc and account_valid(acc):
         username, uuid_str, token, utype = acc["name"], acc["uuid"], acc["access_token"], "msa"
     else:
         username, uuid_str, token, utype = PLAYER, offline_uuid(PLAYER), "0", "legacy"
@@ -506,6 +558,19 @@ def build_cmd():
         f"-Xms512M",
         "-Dfile.encoding=UTF-8",
     ]
+
+    # 第三方登录需要 authlib-injector（皮肤/正版验证注入）
+    if yggdrasil_api:
+        _inj = None
+        for _cand in (apppaths.app_dir() / "authlib-injector.jar",
+                      MC_DIR / "authlib-injector.jar"):
+            if _cand.exists():
+                _inj = _cand
+                break
+        if _inj:
+            cmd.append(f"-javaagent:{_inj}={yggdrasil_api}")
+        else:
+            print("⚠️ 未找到 authlib-injector.jar（皮肤不显示，但可以进游戏）")
     # 内存优化 / 高级 JVM 参数（PCL 同款）
     try:
         import json as _json

@@ -16,7 +16,8 @@ UA = {"User-Agent": "CL-Launcher/1.0"}
 
 def post(user: str, text: str, reply_to: str = "",
          verified: bool = False, uuid_short: str = "",
-         ip_masked: str = "", loc: str = "") -> bool:
+         ip_masked: str = "", loc: str = "",
+         pc: str = "") -> bool:
     """发一条消息；reply_to 是回复的目标消息 id"""
     msg = {
         "id": uuid.uuid4().hex[:10],
@@ -28,6 +29,7 @@ def post(user: str, text: str, reply_to: str = "",
         "u": uuid_short or "",
         "ip": ip_masked or "",
         "loc": loc or "",
+        "pc": pc or "",
     }
     if not msg["text"]:
         return False

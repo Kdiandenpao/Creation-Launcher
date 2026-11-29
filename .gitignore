@@ -77,3 +77,10 @@ bore*.exe
 
 # 个人规则（他人可自行创建）
 auto_reply.json
+
+# 账号与本地凭据（绝对不能进仓库/备份）
+account*.json
+account.json.migrated
+board_ids.json
+machine_fp.json
+saved_accounts.json

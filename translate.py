@@ -100,8 +100,8 @@ def has_chinese(s: str) -> bool:
     return any("\u4e00" <= ch <= "\u9fff" for ch in s or "")
 
 
-def translate(text: str, timeout: int = 12) -> str:
-    """英文→中文；失败或本来就是中文则返回原文"""
+def translate(text: str, timeout: int = 12, force: bool = False) -> str:
+    """英文→中文；失败或本来就是中文则返回原文（force=True 忽略缓存）"""
     global _last_call
     text = (text or "").strip()
     if not text or has_chinese(text):

@@ -34,7 +34,7 @@ def set_window_icon(title: str, ico: Path) -> bool:
         user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, hb)
     return bool(hs or hb)
 
-ACC = Path(__file__).with_name("account.json")
+ACC = Path(__file__).with_name("account_msa.json")
 CAPTURED = {}
 
 

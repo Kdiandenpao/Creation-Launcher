@@ -15,8 +15,18 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+try:
+    import tkinterdnd2
+    from tkinterdnd2 import TkinterDnD, DND_FILES, DND_TEXT, DND_ALL
+    _HAS_DND = True
+except Exception:
+    TkinterDnD = None
+    DND_FILES = None
+    DND_TEXT = None
+    _HAS_DND = False
 
 import launcher as core
+import modinfo
 import auth_ms
 import downloader
 import loaders
@@ -33,6 +43,7 @@ import rooms
 import nat
 import netutil
 import ipinfo
+import sysinfo
 import apppaths
 import verify
 import board_account
@@ -375,9 +386,15 @@ def tip(widget, text):
     Tooltip(widget, text)
     return widget
 
-class App(ctk.CTk):
+class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
     def __init__(self):
         super().__init__()
+        # 拖拽支持（失败不影响启动）
+        if _HAS_DND:
+            try:
+                self.TkdndVersion = TkinterDnD._require(self)
+            except Exception:
+                self.TkdndVersion = None
         self.cfg = load_cfg()
         self.selected = None
         self.proc = None
@@ -415,6 +432,13 @@ class App(ctk.CTk):
         self.geometry("1060x700")
         self.minsize(940, 620)
         self.configure(fg_color=BG_MAIN)
+        # 注册窗口为拖放目标（拖入账号文件即可登录）
+        if _HAS_DND:
+            try:
+                self.drop_target_register(DND_ALL)
+                self.dnd_bind("<<Drop>>", self._on_drop)
+            except Exception:
+                pass
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
         core.MODE = "msa" if self.cfg.get("mode") == "正版" else "offline"
@@ -527,6 +551,96 @@ class App(ctk.CTk):
 
     def _hash_pwd(self, pwd: str) -> str:
         return hashlib.sha256(("CL-ADMIN-" + (pwd or "")).encode()).hexdigest()
+
+    def _require_admin(self, action_name="此操作"):
+        """管理员操作前校验：密码 + 机器指纹。
+        通过后 180 秒内不再重复询问（同一次运行内）。
+        返回 True/False。
+        """
+        if not self._is_author():
+            messagebox.showwarning("没有权限", f"{action_name}需要管理员身份。")
+            return False
+
+        # 机器指纹校验
+        try:
+            import machineid
+            cur_fp = machineid.fingerprint()[:24].upper()
+        except Exception:
+            cur_fp = ""
+        want_fp = (self.cfg.get("admin_fp") or "").upper()
+        if want_fp and cur_fp and want_fp != cur_fp:
+            messagebox.showerror(
+                "机器不匹配",
+                f"{action_name}只能在本机执行。\n\n"
+                f"当前机器：{cur_fp[:8]}…\n授权机器：{want_fp[:8]}…\n\n"
+                "换电脑请在设置里重新绑定。")
+            return False
+
+        # 3 分钟内已验证过
+        import time as _t
+        if _t.time() - getattr(self, "_admin_ok_at", 0) < 180:
+            return True
+
+        pwd = self._ask_admin_password(action_name)
+        if pwd is None:
+            return False
+        if self._hash_pwd(pwd) != self.cfg.get("admin_pwd_hash"):
+            messagebox.showerror("密码错误", f"{action_name}已取消：管理员密码不正确。")
+            self._log(f"管理员操作被拒（密码错误）：{action_name}")
+            return False
+
+        self._admin_ok_at = _t.time()
+        self._log(f"管理员验证通过：{action_name}")
+        return True
+
+    def _ask_admin_password(self, action_name="管理员操作"):
+        """弹出密码输入框，返回密码或 None"""
+        win = ctk.CTkToplevel(self)
+        win.title("管理员验证")
+        win.geometry("380x210")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+
+        ctk.CTkLabel(win, text="需要管理员验证", anchor="w",
+                     font=("Microsoft YaHei", 14, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=20, pady=(18, 2))
+        ctk.CTkLabel(win, text=f"操作：{action_name}", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_SUB).pack(fill="x", padx=20, pady=(0, 8))
+
+        entry = ctk.CTkEntry(win, height=32, show="*",
+                             placeholder_text="管理员密码")
+        entry.pack(fill="x", padx=20)
+        entry.focus_set()
+
+        tip = ctk.CTkLabel(win, text="", anchor="w",
+                           font=("Microsoft YaHei", 9), text_color=DANGER)
+        tip.pack(fill="x", padx=20, pady=(4, 0))
+
+        result = {"pwd": None}
+
+        def ok():
+            result["pwd"] = entry.get().strip()
+            win.destroy()
+
+        def cancel():
+            result["pwd"] = None
+            win.destroy()
+
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack(fill="x", padx=20, pady=(12, 0))
+        ctk.CTkButton(row, text="确认", width=100, height=32, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      command=ok).pack(side="left")
+        ctk.CTkButton(row, text="取消", width=80, height=32, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=cancel).pack(side="left", padx=8)
+
+        entry.bind("<Return>", lambda e: ok())
+        win.bind("<Escape>", lambda e: cancel())
+        win.wait_window()
+        return result["pwd"]
 
     def _verify_admin_then_publish(self):
         """管理员密码 + 机器指纹校验，通过后打开发布窗口"""
@@ -860,6 +974,7 @@ class App(ctk.CTk):
         except Exception:
             pass
         self._attach_tips()
+        self._register_dnd_all()
         self._refresh_versions()
 
     def _fade_in(self):
@@ -912,6 +1027,7 @@ class App(ctk.CTk):
                 self.after(400, self._update_stats)
             self._built.add(name)
             self._attach_tips()
+            self._register_dnd_all()
         except Exception as e:
             try:
                 self._log(f"页面初始化失败：{e}")
@@ -937,7 +1053,7 @@ class App(ctk.CTk):
         acc = core.load_account()
         self.has_ms = bool(acc and core.account_valid(acc))
         self.mode_var = ctk.StringVar(value=self.cfg.get("mode", "离线"))
-        seg = ctk.CTkSegmentedButton(r0, values=["离线", "正版"],
+        seg = ctk.CTkSegmentedButton(r0, values=["离线", "正版", "第三方"],
                                      variable=self.mode_var,
                                      height=32, width=150,
                                      corner_radius=8,
@@ -954,9 +1070,13 @@ class App(ctk.CTk):
         tip(seg, "离线：不需要账号，只能玩本地存档\n正版：用微软账号登录，可以进正版服务器")
         self.acc_lbl = ctk.CTkLabel(r0, text="", font=("Segoe UI", 11), text_color=TEXT_DIM)
         self.acc_lbl.pack(side="left", padx=10)
+        ctk.CTkButton(r0, text="退出", width=48, height=28, corner_radius=8,
+                      fg_color=BG_BTN, hover_color="#3A1D1F", text_color="#E5484D",
+                      font=("Microsoft YaHei", 10),
+                      command=self._ms_logout).pack(side="right", padx=(0, 4))
         ctk.CTkButton(r0, text="登录", width=56, height=28, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER, font=("Segoe UI", 11),
-                      command=self._ms_login).pack(side="right")
+                      command=self._login_any).pack(side="right")
 
         bsk = ctk.CTkButton(r0, text="皮肤", width=56, height=28, corner_radius=8,
                             fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
@@ -966,7 +1086,7 @@ class App(ctk.CTk):
 
         bsw = ctk.CTkButton(r0, text="切换账号", width=78, height=28, corner_radius=8,
                             fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                            font=("Microsoft YaHei", 11), command=self._ms_login)
+                            font=("Microsoft YaHei", 11), command=self._login_any)
         bsw.pack(side="right", padx=(0, 4))
         tip(bsw, "重新打开登录窗口，换另一个微软账号\n"
                  "（登录成功后自动覆盖当前账号）")
@@ -2153,6 +2273,13 @@ class App(ctk.CTk):
                           font=("Microsoft YaHei", 10),
                           command=self._make_feedback_report).pack(side="right", padx=(0, 6))
 
+        self.board_id_btn = ctk.CTkButton(
+            top, text="身份：正版 ⇄", width=132, height=28, corner_radius=8,
+            fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+            font=("Microsoft YaHei", 10),
+            command=self._toggle_board_identity)
+        self.board_id_btn.pack(side="right", padx=(0, 6))
+
         ctk.CTkButton(top, text="注册账号", width=86, height=28, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Microsoft YaHei", 10),
@@ -2163,6 +2290,8 @@ class App(ctk.CTk):
                       command=self._board_login).pack(side="right", padx=(0, 4))
         ctk.CTkLabel(top, text="消息保留约 12 小时", font=("Microsoft YaHei", 9),
                      text_color=TEXT_FAINT).pack(side="right", padx=8)
+
+        self._refresh_board_identity_label()
 
         self.board_list = ctk.CTkScrollableFrame(p, fg_color=BG_CARD, corner_radius=12)
         self.board_list.pack(fill="both", expand=True, pady=(0, 6))
@@ -2448,15 +2577,70 @@ class App(ctk.CTk):
             pass
 
     def _board_identity(self):
-        """返回 (显示名, 是否正版验证, uuid前8位)"""
-        try:
-            acc = core.load_account() or {}
-            if acc and core.account_valid(acc) and acc.get("name"):
-                return acc["name"], True, str(acc.get("uuid", ""))[:8]
-        except Exception:
-            pass
+        """返回 (显示名, 是否正版验证, uuid前8位)
+        身份可切换：正版账号 / 讨论区账号（cfg.board_identity）
+        """
+        want = self.cfg.get("board_identity", "official")
+
+        # 想用正版身份，且确实登录了微软账号
+        if want == "official":
+            try:
+                acc = core.load_account("msa") or {}
+                if acc and core.account_valid(acc) and acc.get("name"):
+                    return acc["name"], True, str(acc.get("uuid", ""))[:8]
+            except Exception:
+                pass
+
+        # 讨论区账号
+        bac = self.cfg.get("board_account")
+        if bac and bac.get("name"):
+            return bac["name"], False, ""
+
+        # 兜底：离线名字
         name = self.cfg.get("player") or "匿名玩家"
         return name, False, ""
+
+    def _toggle_board_identity(self):
+        """切换发言身份：正版账号 ↔ 讨论区账号"""
+        cur = self.cfg.get("board_identity", "official")
+        acc = core.load_account("msa") or {}
+        has_msa = bool(acc and core.account_valid(acc))
+        bac = self.cfg.get("board_account") or {}
+        has_local = bool(bac.get("name"))
+
+        if cur == "official":
+            if not has_local:
+                messagebox.showinfo("没有讨论区账号",
+                                    "你还没注册讨论区账号。\n"
+                                    "先点「注册账号」，注册完就能切换成讨论区身份。")
+                return
+            self.cfg["board_identity"] = "local"
+            self._log(f"发言身份：讨论区账号（{bac.get('name')}）")
+        else:
+            if not has_msa:
+                messagebox.showinfo("没有正版账号",
+                                    "当前没有登录微软正版账号。\n"
+                                    "先点「登录」完成微软登录，才能用正版身份发言。")
+                return
+            self.cfg["board_identity"] = "official"
+            self._log(f"发言身份：正版账号（{acc.get('name')}）")
+        save_cfg(self.cfg)
+        self._refresh_board_identity_label()
+        self._board_refresh()
+
+    def _refresh_board_identity_label(self):
+        try:
+            cur = self.cfg.get("board_identity", "official")
+            acc = core.load_account("msa") or {}
+            has_msa = bool(acc and core.account_valid(acc))
+            bac = self.cfg.get("board_account") or {}
+            if cur == "official":
+                label = f"正版 {acc.get('name')}" if has_msa else "正版（未登录）"
+            else:
+                label = f"讨论区 {bac.get('name')}" if bac.get("name") else "讨论区（未注册）"
+            self.board_id_btn.configure(text=f"身份：{label} ⇄")
+        except Exception:
+            pass
 
     def _board_user(self):
         name, verified, _u = self._board_identity()
@@ -2512,9 +2696,17 @@ class App(ctk.CTk):
         except Exception:
             _geo = {}
 
+        # 主帖附带电脑配置（回复不带）
+        _pc = ""
+        if not reply_to and self.cfg.get("board_show_pc", True):
+            try:
+                _pc = sysinfo.summary()
+            except Exception:
+                _pc = ""
+
         def work():
             ok = boardsrc.post(nm, txt, reply_to or "", verified, uuid_short,
-                               "", _geo.get("loc", ""))
+                               "", _geo.get("loc", ""), _pc)
             self.board_q.put(("status", "✅ 已发送" if ok else "❌ 发送失败（网络）",
                               "#3FB950" if ok else DANGER))
             if ok:
@@ -2640,22 +2832,36 @@ class App(ctk.CTk):
 
             # 删除自己的帖子（3 分钟内）
             _age = _t.time() - root.get("t", 0)
-            if is_mine and _age < 180:
-                def do_del(mid=rid):
-                    if not messagebox.askyesno("删除帖子", "确定删除这条帖子吗？\n（3 分钟内可删）"):
+            _can_del = author or (is_mine and _age < 180)
+            if _can_del:
+                _admin_del = (not is_mine)      # 删别人的才用管理员措辞
+
+                def do_del(mid=rid, adm=_admin_del, mine=is_mine, age=_age):
+                    if adm and not self._require_admin("删除他人帖子"):
+                        return
+                    if adm:
+                        tip_txt = "以管理员身份删除这条帖子吗？\n（可删除任何人的帖子）"
+                    elif mine and author:
+                        tip_txt = "确定删除自己的这条帖子吗？\n（作者身份：永久可删）"
+                    else:
+                        tip_txt = "确定删除这条帖子吗？\n（3 分钟内可删）"
+                    if not messagebox.askyesno("删除帖子", tip_txt):
                         return
                     ok = boardsrc.post_del(mid, self._board_user())
                     self._log("已删除帖子" if ok else "删除失败")
                     if ok:
                         self._board_refresh()
                 ctk.CTkButton(head, text="删除", width=56, height=20, corner_radius=6,
-                              fg_color=BG_BTN, hover_color="#3A1D1F",
-                              text_color=DANGER, font=("Microsoft YaHei", 9),
+                              fg_color="#3A1D1F" if _admin_del else BG_BTN,
+                              hover_color="#5A2A2E", text_color=DANGER,
+                              font=("Microsoft YaHei", 9),
                               command=do_del).pack(side="right", padx=6)
 
             # 作者置顶按钮
             if author:
                 def toggle_pin(mid=rid, now=is_pinned(root)):
+                    if not self._require_admin("置顶/取消置顶"):
+                        return
                     ok = boardsrc.post_pin(mid, not now, self._board_user())
                     self._log(("已置顶" if not now else "已取消置顶") if ok else "操作失败")
                     self._board_refresh()
@@ -2664,6 +2870,12 @@ class App(ctk.CTk):
                               fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                               font=("Microsoft YaHei", 9),
                               command=toggle_pin).pack(side="right", padx=6)
+
+            _pc = (root.get("pc") or "").strip()
+            if _pc:
+                ctk.CTkLabel(card, text=f"💻 {_pc}", anchor="w", wraplength=760,
+                             justify="left", font=("Microsoft YaHei", 9),
+                             text_color="#6B7A90").pack(fill="x", padx=10, pady=(0, 2))
 
             ctk.CTkLabel(card, text=root.get("text", ""), anchor="w", wraplength=760,
                          justify="left", font=("Microsoft YaHei", 11),
@@ -2694,16 +2906,28 @@ class App(ctk.CTk):
                                  font=("Segoe UI", 8), text_color=TEXT_FAINT).pack(side="right")
                     _rare = _t.time() - r.get("t", 0)
                     _r_mine = (r.get("user") == me) or (_me_uuid and r.get("u") == _me_uuid)
-                    if _r_mine and _rare < 180:
-                        def del_reply(mid=r.get("id")):
-                            if not messagebox.askyesno("删除回复", "确定删除这条回复吗？"):
+                    _can_del_reply = author or (_r_mine and _rare < 180)
+                    if _can_del_reply:
+                        _adm = (not _r_mine)
+
+                        def del_reply(mid=r.get("id"), adm=_adm, mine=_r_mine):
+                            if adm and not self._require_admin("删除他人回复"):
+                                return
+                            if adm:
+                                tip_txt = "以管理员身份删除这条回复吗？（任何人的都能删）"
+                            elif mine and author:
+                                tip_txt = "确定删除自己的这条回复吗？（作者：永久可删）"
+                            else:
+                                tip_txt = "确定删除这条回复吗？（3 分钟内可删）"
+                            if not messagebox.askyesno("删除回复", tip_txt):
                                 return
                             ok = boardsrc.post_del(mid, self._board_user())
                             self._log("已删除回复" if ok else "删除失败")
                             if ok:
                                 self._board_refresh()
                         ctk.CTkButton(rh, text="删", width=34, height=18, corner_radius=5,
-                                      fg_color="transparent", hover_color="#3A1D1F",
+                                      fg_color="#3A1D1F" if _adm else "transparent",
+                                      hover_color="#5A2A2E",
                                       text_color=DANGER, font=("Microsoft YaHei", 8),
                                       command=del_reply).pack(side="right", padx=2)
                     ctk.CTkLabel(row, text=r.get("text", ""), anchor="w", wraplength=700,
@@ -2813,6 +3037,8 @@ class App(ctk.CTk):
 
     def _make_feedback_report(self):
         """整理今天的反馈，生成 Markdown 清单"""
+        if not self._require_admin("整理今日反馈"):
+            return
         self.board_status.configure(text="正在整理今日反馈…", text_color="#E0A800")
 
         def work():
@@ -2859,20 +3085,31 @@ class App(ctk.CTk):
         # ---------- 本地 ----------
         bar = ctk.CTkFrame(tab_local, fg_color="transparent")
         bar.pack(fill="x", pady=(0, 8))
-        self.mod_info = ctk.CTkLabel(bar, text="选择一个版本查看模组",
-                                     font=("Microsoft YaHei", 12),
-                                     text_color=TEXT_SUB, anchor="w")
-        self.mod_info.pack(side="left")
+        # 先摆右侧按钮（否则长路径会把他们挤出可视区）
         b_mod_ref = ctk.CTkButton(bar, text="刷新", width=70, height=28, corner_radius=8,
                                   fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                                   font=("Microsoft YaHei", 11),
                                   command=self._refresh_mods)
         b_mod_ref.pack(side="right")
         tip(b_mod_ref, "重新读取当前版本的 mods 文件夹\n手动往里丢 jar 后点这个")
-        ctk.CTkButton(bar, text="打开 mods", width=96, height=28, corner_radius=8,
-                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                      font=("Microsoft YaHei", 11),
-                      command=self._open_mods).pack(side="right", padx=6)
+        b_retrans = ctk.CTkButton(bar, text="刷新翻译", width=88, height=28,
+                                  corner_radius=8, fg_color="#8A5CF6",
+                                  hover_color="#7C4DFF",
+                                  font=("Microsoft YaHei", 11),
+                                  command=self._retranslate_mods)
+        b_retrans.pack(side="right", padx=6)
+        tip(b_retrans, "重新翻译所有模组的名称和简介\n（清掉缓存重翻，慢一点）")
+        b_open = ctk.CTkButton(bar, text="打开 mods", width=96, height=28, corner_radius=8,
+                               fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                               font=("Microsoft YaHei", 11),
+                               command=self._open_mods)
+        b_open.pack(side="right", padx=6)
+        tip(b_open, "用资源管理器打开当前的 mods 文件夹")
+
+        self.mod_info = ctk.CTkLabel(bar, text="选择一个版本查看模组",
+                                     font=("Microsoft YaHei", 12),
+                                     text_color=TEXT_SUB, anchor="w")
+        self.mod_info.pack(side="left", fill="x", expand=True)
 
         self.mod_list = ctk.CTkScrollableFrame(tab_local, fg_color=BG_CARD,
                                                corner_radius=12)
@@ -3427,6 +3664,22 @@ class App(ctk.CTk):
         "打开日志文件夹": "打开 logs 文件夹\n每次启动的完整日志都在里面",
     }
 
+    # 「刷新」类按钮：按绑定的命令给不同说明（避免全都一个提示）
+    REFRESH_TIP_BY_CMD = {
+        "_refresh_versions": "重新扫描当前实例下已安装的版本\n（往 .minecraft 里放了新版本后点）",
+        "_board_refresh": "重新拉取在线讨论区的帖子和回复",
+        "_refresh_mods": "重新读取 mods 文件夹\n（手动放模组文件后点）",
+        "_refresh_servers": "重新加载服务器列表",
+        "_refresh_srv_mods": "重新加载服务器模组列表",
+        "_refresh_srv_plugins": "重新加载服务器插件列表",
+        "_refresh_addresses": "重新检测本机可用地址（局域网 / IPv6 / 公网）",
+        "_load_version_list": "重新拉取可下载的版本列表",
+        "_refresh_stats": "刷新服务器资源占用数据",
+        "_load_srv_versions": "重新拉取可安装的服务端版本",
+        "_refresh_mod_targets": "重新扫描可作为安装目标的游戏版本",
+        "_refresh_plugin_targets": "重新扫描可作为目标的服务器",
+    }
+
     def _attach_tips(self):
         """只给按钮本身挂提示，避免内部子控件重复触发"""
         seen = set()
@@ -3435,9 +3688,21 @@ class App(ctk.CTk):
             try:
                 if isinstance(w, ctk.CTkButton):
                     txt = w.cget("text")
-                    if txt in self.TIPS and id(w) not in seen:
+                    tip = None
+                    # 刷新类按钮：按命令区分
+                    if txt.startswith("刷新"):
+                        cmd = getattr(w, "_command", None)
+                        if cmd is None:
+                            try:
+                                cmd = w.cget("command")
+                            except Exception:
+                                cmd = None
+                        cname = getattr(cmd, "__name__", "") if cmd else ""
+                        tip = self.REFRESH_TIP_BY_CMD.get(cname)
+                    tip = tip or self.TIPS.get(txt)
+                    if tip and id(w) not in seen:
                         seen.add(id(w))
-                        Tooltip(w, self.TIPS[txt])
+                        Tooltip(w, tip)
                     return           # 不往按钮内部走
             except Exception:
                 pass
@@ -3446,6 +3711,12 @@ class App(ctk.CTk):
 
         walk(self)
     # ================= 实例 =================
+    def _register_dnd_late(self):
+        try:
+            self.after(300, self._register_dnd_all)
+        except Exception:
+            pass
+
     def _switch_instance(self, shown):
         for i in self.cfg["instances"]:
             if f"{i['name']}  ·  {i['path']}" == shown:
@@ -3520,19 +3791,886 @@ class App(ctk.CTk):
     def _switch_mode(self, val):
         self.cfg["mode"] = val
         save_cfg(self.cfg)
-        core.MODE = "msa" if val == "正版" else "offline"
+        if val == "正版":
+            core.MODE = "msa"
+        elif val == "第三方":
+            core.MODE = "3rd"
+        else:
+            core.MODE = "offline"
         self._refresh_account()
+        # 选第三方但还没登录 → 直接弹登录窗
+        if val == "第三方":
+            acc = core.load_account()
+            if not (acc and acc.get("mode") == "3rd" and acc.get("access_token")):
+                self.after(200, self._open_3rd_login)
 
     def _refresh_account(self):
         acc = core.load_account()
         ok = bool(acc and core.account_valid(acc))
-        if self.mode_var.get() == "正版":
+        mode = self.mode_var.get()
+        if mode == "正版":
             if ok:
                 self.acc_lbl.configure(text=f"✅ {acc['name']}", text_color="#3FB950")
             else:
                 self.acc_lbl.configure(text="未登录或已过期，点右侧登录", text_color="#E5484D")
+        elif mode == "第三方":
+            if acc and acc.get("mode") == "3rd" and acc.get("access_token"):
+                site = acc.get("server_name") or "第三方"
+                self.acc_lbl.configure(text=f"✅ {acc.get('name','?')}（{site}）",
+                                       text_color="#3FB950")
+            else:
+                self.acc_lbl.configure(text="未登录第三方账号，点右侧登录", text_color="#E5484D")
         else:
             self.acc_lbl.configure(text="离线模式（仅本地）", text_color=TEXT_DIM)
+
+    def _register_dnd_all(self):
+        """把主窗口里所有控件都注册为拖放目标（否则拖到子控件上没反应）"""
+        if not _HAS_DND:
+            return
+        n = 0
+
+        def walk(w):
+            nonlocal n
+            try:
+                w.drop_target_register(DND_ALL)
+                w.dnd_bind("<<Drop>>", self._on_drop)
+                n += 1
+            except Exception:
+                pass
+            try:
+                for c in w.winfo_children():
+                    walk(c)
+            except Exception:
+                pass
+
+        try:
+            walk(self)
+            self._dnd_count = n
+        except Exception:
+            pass
+
+    def _import_account_file(self):
+        """手动选择账号文件（拖拽失败时的兜底）"""
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(
+            title="选择账号文件",
+            filetypes=[("账号文件", "*.json *.txt"), ("所有文件", "*.*")])
+        if p:
+            self._handle_account_file(p)
+
+    def _on_drop(self, event):
+        """拖入内容：
+        · authlib-injector:yggdrasil-server:<url>  → 识别为第三方服务器
+        · 账号文件（.json/.txt）                    → 确认登录
+        · authlib-injector.jar                     → 安装
+        """
+        import re
+        raw = (getattr(event, "data", "") or "").strip()
+        # 记录原始内容，便于排查（logs/drop_raw.txt）
+        try:
+            from pathlib import Path as _P
+            import datetime as _dt
+            _log_dir = _P(r"D:\CL-Launcher\logs")
+            _log_dir.mkdir(exist_ok=True)
+            with open(_log_dir / "drop_raw.txt", "a", encoding="utf-8") as f:
+                f.write(f"[{_dt.datetime.now():%H:%M:%S}] {raw!r}\n")
+        except Exception:
+            pass
+        if not raw:
+            return
+
+        # ---- 情况 A：authlib-injector 链接（LittleSkin 的"拖到启动器"）----
+        if "authlib-injector:" in raw:
+            self._handle_authlib_link(raw)
+            return
+
+        # ---- 情况 B：纯 URL ----
+        m = re.search(r"https?://[^\s\]}]+", raw)
+        if m and (".json" not in m.group(0)) and ("{" not in raw[:2]):
+            api = m.group(0).rstrip("/")
+            if "/api/yggdrasil" in api or "yggdrasil" in api:
+                self._handle_authlib_link(
+                    "authlib-injector:yggdrasil-server:" + api)
+                return
+
+        # ---- 情况 C：文件路径 ----
+        paths = re.findall(r"\{([^}]+)\}|(\S+)", raw)
+        files = [a or b for a, b in paths]
+        if not files:
+            self._log(f"无法识别的拖入内容：{raw[:60]}")
+            return
+        self._handle_account_file(files[0])
+
+    def _remember_3rd(self, api: str, user: str, pwd: str):
+        """本机记住第三方账号（仅存本机）"""
+        try:
+            import base64
+            saved = self.cfg.get("saved_accounts") or {}
+            saved[api.rstrip("/")] = {
+                "username": user,
+                "password": base64.b64encode(pwd.encode("utf-8")).decode("ascii"),
+            }
+            self.cfg["saved_accounts"] = saved
+            save_cfg(self.cfg)
+        except Exception:
+            pass
+
+    def _get_saved_3rd(self, api: str):
+        import base64
+        saved = (self.cfg.get("saved_accounts") or {}).get(api.rstrip("/"))
+        if not saved:
+            return None
+        try:
+            pwd = base64.b64decode(saved.get("password", "")).decode("utf-8")
+            return saved.get("username"), pwd
+        except Exception:
+            return None
+
+    def _auto_login_3rd(self, api: str, user: str, pwd: str):
+        """用记住的账号直接登录"""
+        import auth3rd
+        self._log(f"正在用已保存的账号登录 {api}…")
+        self.acc_lbl.configure(text="登录中…", text_color="#E0A800")
+
+        def work():
+            try:
+                acc = auth3rd.authenticate(api, user, pwd)
+                core.save_account(acc)
+                core.MODE = "3rd"
+                self.cfg["mode"] = "第三方"
+                save_cfg(self.cfg)
+                self._ui(lambda: self.mode_var.set("第三方"))
+                self._ui(self._refresh_account)
+                self.q.put(f"✅ 已自动登录：{acc['name']}（{acc.get('server_name','')}）")
+            except Exception as e:
+                msg = str(e)
+                if "401" in msg or "403" in msg:
+                    msg = "保存的密码失效了，请手动重新登录"
+                self.q.put(f"❌ 自动登录失败：{msg}")
+                self._ui(self._refresh_account)
+                self._ui(lambda: self._open_3rd_login(preset={"api": api}))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _handle_authlib_link(self, raw):
+        """解析 authlib-injector:yggdrasil-server:<encodeURIComponent(url)>"""
+        import re
+        from urllib.parse import unquote
+        m = re.search(r"authlib-injector:yggdrasil-server:(\S+)", raw)
+        if not m:
+            self._log(f"链接格式不对：{raw[:80]}")
+            return
+        url = unquote(m.group(1).strip())
+        if not url.startswith("http"):
+            self._log(f"链接里的地址无效：{url[:80]}")
+            return
+        self._log(f"识别到外置登录服务器：{url}")
+        self.cfg["yggdrasil_api"] = url
+        self.cfg["mode"] = "第三方"
+        save_cfg(self.cfg)
+        try:
+            self.mode_var.set("第三方")
+            core.MODE = "3rd"
+        except Exception:
+            pass
+        # 有记住的账号 → 直接问要不要自动登录
+        saved = self._get_saved_3rd(url)
+        if saved:
+            user, pwd = saved
+            if messagebox.askyesno(
+                    "自动登录",
+                    f"已记住这个服务器的账号：\n\n  {user}\n  {url}\n\n"
+                    "直接用这个账号登录吗？（选否 = 手动输入）"):
+                self._auto_login_3rd(url, user, pwd)
+                return
+
+        # 没有记住的账号，提示去登录
+        ok = messagebox.askyesno(
+            "识别到外置登录",
+            f"已识别外置登录服务器：\n\n  {url}\n\n"
+            "现在打开登录窗口，输入这个服务器上的账号密码吗？")
+        if ok:
+            self._open_3rd_login(preset={"api": url})
+        else:
+            self._log("已记录服务器地址，你可以随时点「登录」")
+
+    def _handle_account_file(self, path):
+        """处理一个拖入/选择的文件"""
+        name = Path(path).name.lower()
+
+        # 快捷方式：解析出指向的文件再处理
+        if name.endswith(".lnk"):
+            resolved = self._resolve_lnk(path)
+            if resolved:
+                self._log(f"快捷方式指向：{resolved}")
+                path = resolved
+                name = Path(path).name.lower()
+            else:
+                self._log("无法解析这个快捷方式（可能已失效）")
+                return
+
+        # authlib-injector.jar：直接装到启动器目录
+        if name.endswith(".jar") and "authlib" in name:
+            try:
+                import shutil
+                dst = apppaths.app_dir() / "authlib-injector.jar"
+                shutil.copy2(path, dst)
+                self._log(f"✅ 已安装 authlib-injector：{dst.name}")
+                messagebox.showinfo("安装成功",
+                                    "authlib-injector.jar 已就位。\n"
+                                    "第三方登录启动时会自动注入皮肤。")
+            except Exception as e:
+                self._log(f"❌ 安装 authlib-injector 失败：{e}")
+            return
+
+        # 账号文件
+        try:
+            import auth3rd
+            info = auth3rd.parse_drop_file(path)
+        except Exception as e:
+            self._log(f"拖入文件解析失败：{e}")
+            return
+        if not info:
+            messagebox.showwarning(
+                "无法识别",
+                f"这个文件里没有账号信息：\n{Path(path).name}\n\n"
+                "支持的格式：\n· JSON：{\"api\":\"…\",\"username\":\"…\",\"password\":\"…\"}\n"
+                "· 文本：第一行服务器地址，第二行邮箱，第三行密码")
+            return
+
+        site = "LittleSkin" if "littleskin" in (info.get("api") or "").lower() else "第三方服务器"
+        who = info.get("name") or info.get("username") or "未知账号"
+        ok = messagebox.askyesno(
+            "确认登录",
+            f"检测到账号信息：\n\n"
+            f"  账号：{who}\n"
+            f"  服务器：{site}\n"
+            f"  {info.get('api','')}\n\n"
+            f"要用这个账号登录启动器吗？")
+        if not ok:
+            self._log("已取消拖入登录")
+            return
+
+        self._log(f"正在用拖入的账号登录 {site}…")
+        self.acc_lbl.configure(text="登录中…", text_color="#E0A800")
+
+        def work():
+            try:
+                import auth3rd, json as _json
+                if info.get("mode") == "3rd-token" and info.get("access_token"):
+                    acc = {"mode": "3rd", "api": info.get("api"),
+                           "access_token": info["access_token"],
+                           "client_token": info.get("client_token", ""),
+                           "name": info.get("name", who),
+                           "uuid": info.get("uuid", "")}
+                else:
+                    acc = auth3rd.authenticate(info["api"], info["username"], info["password"])
+                core.save_account(acc)
+                core.MODE = "3rd"
+                self.cfg["mode"] = "第三方"
+                save_cfg(self.cfg)
+                self._ui(lambda: self.mode_var.set("第三方"))
+                self._ui(self._refresh_account)
+                self.q.put(f"✅ 拖入登录成功：{acc['name']}")
+            except Exception as e:
+                msg = str(e)
+                if "401" in msg or "403" in msg:
+                    msg = "账号或密码错误"
+                self.q.put(f"❌ 拖入登录失败：{msg}")
+                self._ui(self._refresh_account)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _export_account_file(self):
+        """导出账号：可选保存路径 + 可创建桌面快捷方式（快捷方式也能拖入登录）"""
+        acc = core.load_account("3rd")
+        if not acc or not acc.get("access_token"):
+            messagebox.showinfo(
+                "没有可导出的账号",
+                "当前没有登录第三方账号（LittleSkin 等）。\n\n"
+                "微软账号不支持导出（token 只在授权设备有效），\n"
+                "换电脑重新点「登录」授权即可。")
+            return
+
+        name = acc.get("name") or "account"
+        site = acc.get("server_name") or "3rd"
+        default_name = f"CL账号-{site}-{name}.json"
+        desktop = Path.home() / "Desktop"
+        if not desktop.exists():
+            desktop = Path.home()
+        default_path = str(desktop / default_name)
+
+        win = ctk.CTkToplevel(self)
+        win.title("导出账号文件")
+        win.geometry("580x340")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+
+        ctk.CTkLabel(win, text="导出账号文件", anchor="w",
+                     font=("Microsoft YaHei", 15, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=20, pady=(16, 2))
+        ctk.CTkLabel(win, text=f"{site} · {name}", anchor="w",
+                     font=("Microsoft YaHei", 11),
+                     text_color="#3FB950").pack(fill="x", padx=20, pady=(0, 10))
+
+        ctk.CTkLabel(win, text="保存位置", anchor="w",
+                     font=("Microsoft YaHei", 11),
+                     text_color=TEXT_SUB).pack(fill="x", padx=20)
+        prow = ctk.CTkFrame(win, fg_color="transparent")
+        prow.pack(fill="x", padx=20, pady=(2, 8))
+        path_var = ctk.StringVar(value=default_path)
+        ctk.CTkEntry(prow, textvariable=path_var, height=30).pack(
+            side="left", fill="x", expand=True)
+
+        def browse():
+            from tkinter import filedialog
+            p = filedialog.asksaveasfilename(
+                parent=win, title="选择保存位置", defaultextension=".json",
+                initialfile=default_name, initialdir=str(desktop),
+                filetypes=[("账号文件", "*.json")])
+            if p:
+                path_var.set(p)
+        ctk.CTkButton(prow, text="浏览…", width=64, height=30, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=browse).pack(side="left", padx=(6, 0))
+
+        sc_var = ctk.BooleanVar(value=True)
+        ctk.CTkCheckBox(win, text="在桌面创建快捷方式（拖进启动器也能登录）",
+                        variable=sc_var, checkbox_width=18, checkbox_height=18,
+                        font=("Microsoft YaHei", 11), fg_color=ACCENT).pack(
+            fill="x", padx=20, pady=(4, 4))
+        ctk.CTkLabel(win, text="⚠️ 文件含登录凭证，别人拿到就能登录你的账号，请勿外传",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color="#E0A800").pack(fill="x", padx=20, pady=(0, 6))
+
+        status = ctk.CTkLabel(win, text="", anchor="w",
+                              font=("Microsoft YaHei", 10), text_color=TEXT_DIM)
+        status.pack(fill="x", padx=20)
+
+        def do_export():
+            p = path_var.get().strip()
+            if not p:
+                status.configure(text="请选择保存位置", text_color="#E5484D")
+                return
+            try:
+                target = Path(p)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                import json as _json
+                payload = {
+                    "api": acc.get("api", ""),
+                    "accessToken": acc.get("access_token", ""),
+                    "clientToken": acc.get("client_token", ""),
+                    "name": acc.get("name", ""),
+                    "uuid": acc.get("uuid", ""),
+                    "_note": "CL 启动器导出的账号文件；拖进启动器窗口即可登录",
+                }
+                target.write_text(_json.dumps(payload, ensure_ascii=False, indent=2),
+                                  encoding="utf-8")
+                self._log(f"账号文件已导出：{target}")
+            except Exception as e:
+                status.configure(text=f"导出失败：{e}", text_color="#E5484D")
+                return
+
+            msg = f"✅ 已导出到：\n{target}"
+            if sc_var.get():
+                lnk = self._make_account_shortcut(target, desktop)
+                if lnk:
+                    msg += (f"\n\n✅ 桌面快捷方式已创建：\n{lnk.name}\n"
+                            "把这个快捷方式拖进启动器窗口也能登录")
+                    self._log(f"快捷方式已创建：{lnk.name}")
+                else:
+                    msg += "\n\n⚠️ 快捷方式创建失败（可以直接拖那个 json 文件）"
+            win.destroy()
+            messagebox.showwarning("导出成功", msg + "\n\n⚠️ 含登录凭证，请勿外传")
+
+        brow = ctk.CTkFrame(win, fg_color="transparent")
+        brow.pack(fill="x", padx=20, pady=(10, 14))
+        ctk.CTkButton(brow, text="导出", width=110, height=34, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 12, "bold"),
+                      command=do_export).pack(side="left")
+        ctk.CTkButton(brow, text="取消", width=80, height=34, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 11),
+                      command=win.destroy).pack(side="left", padx=8)
+
+    def _make_account_shortcut(self, target_file, desktop=None):
+        """创建桌面快捷方式（指向导出的账号 json）"""
+        try:
+            import subprocess
+            desktop = desktop or (Path.home() / "Desktop")
+            lnk = Path(desktop) / (Path(target_file).stem + ".lnk")
+            ps = (
+                f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
+                f"$s.TargetPath='{target_file}';"
+                f"$s.WorkingDirectory='{Path(target_file).parent}';"
+                f"$s.Description='CL 启动器账号（拖入即可登录）';"
+                f"$s.Save()"
+            )
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, timeout=20,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return lnk if lnk.exists() else None
+        except Exception:
+            return None
+
+    def _resolve_lnk(self, lnk_path):
+        """解析 Windows 快捷方式指向的目标"""
+        try:
+            import subprocess
+            ps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+                  "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s');"
+                  "$s.TargetPath" % lnk_path)
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                               capture_output=True, timeout=15,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            out = (r.stdout or b"").decode("utf-8", "replace").strip()
+            return out if out else None
+        except Exception:
+            return None
+
+    def _logout_all(self):
+        """退出所有账号并清除本机凭据（发布前用这个）"""
+        if not messagebox.askyesno(
+                "退出全部账号",
+                "会清除：\n"
+                "· 微软正版账号（account_msa.json）\n"
+                "· 第三方账号（account_3rd.json）\n"
+                "· 记住的账号密码（saved_accounts）\n"
+                "· 讨论区登录状态（board_ids.json）\n\n"
+                "确定吗？"):
+            return
+        removed = []
+        try:
+            for p in list(core.ACCOUNT_PATHS.values()):
+                if p.exists():
+                    p.unlink()
+                    removed.append(p.name)
+            for name in ("account.json", "account.json.migrated", "board_ids.json"):
+                f = core.ACCOUNT_DIR / name
+                if f.exists():
+                    f.unlink()
+                    removed.append(name)
+        except Exception as e:
+            self._log(f"清理失败：{e}")
+        self.cfg.pop("saved_accounts", None)
+        self.cfg.pop("board_account", None)
+        self.cfg["board_identity"] = "official"
+        if self.mode_var.get() in ("正版", "第三方"):
+            self.mode_var.set("离线")
+            self._switch_mode("离线")
+        save_cfg(self.cfg)
+        self._refresh_account()
+        self._refresh_board_identity_label()
+        self._log(f"已退出全部账号，清理了 {len(removed)} 个文件：{', '.join(removed) or '无'}")
+        messagebox.showinfo("已清理",
+                            "所有账号已退出。\n\n现在这个目录可以安全打包/分享：\n"
+                            "· exe 不含账号\n· 配置里也没有凭据")
+
+    def _ms_logout(self):
+        """退出微软账号：清 token，回离线；讨论区正版身份同时失效"""
+        acc = core.load_account("msa")
+        if not acc:
+            messagebox.showinfo("未登录", "当前没有微软账号可退出。")
+            return
+        if not messagebox.askyesno("退出登录",
+                                   f"确定退出微软账号 {acc.get('name','?')} 吗？\n\n"
+                                   "· 需要重新授权才能再用正版启动\n"
+                                   "· 讨论区的正版身份（✔）会一起失效"):
+            return
+        try:
+            p = core.ACCOUNT_PATHS["msa"]
+            if p.exists():
+                p.unlink()
+        except Exception as e:
+            messagebox.showerror("退出失败", str(e))
+            return
+        if self.mode_var.get() == "正版":
+            self.mode_var.set("离线")
+            self._switch_mode("离线")
+        self._refresh_account()
+        self._refresh_board_identity_label()
+        self._log("已退出微软账号")
+        self._board_refresh()
+
+    def _login_any(self):
+        """按当前模式选择登录方式"""
+        if self.mode_var.get() == "第三方":
+            self._open_3rd_login()
+        else:
+            self._ms_login()
+
+    def _dl_set_progress(self, frac, text="下载中"):
+        """更新下载页进度条 + 状态文字（页面没建时安全跳过）"""
+        def apply():
+            try:
+                if hasattr(self, "dl_progress"):
+                    self.dl_progress.set(max(0.0, min(1.0, frac)))
+                if hasattr(self, "dl_status"):
+                    self.dl_status.configure(text=f"{text}  ({frac*100:.1f}%)",
+                                             text_color=TEXT_SUB)
+            except Exception:
+                pass
+        self._ui(apply)
+
+    def _install_sunrise(self):
+        """下载并静默安装 Sunrise 启动器"""
+        import sunrise as _sun
+        if _sun.find_install():
+            if not messagebox.askyesno("已安装",
+                                       "检测到已经装了 Sunrise。\n要重新下载安装吗？"):
+                return
+        if not messagebox.askyesno(
+                "下载并安装 Rust 版",
+                "将从 GitHub 通过国内加速下载安装包（约 72MB）。\n\n"
+                "· 装好后需要微软正版账号\n"
+                "· 还需要 26.3 的游戏文件\n\n"
+                "现在开始下载吗？"):
+            return
+
+        self._log("开始下载 Sunrise 安装包…")
+        self._dl_write("==== Rust 版（Sunrise）安装开始 ====")
+        self._dl_set_progress(0.0, "Rust 版准备下载")
+
+        def work():
+            try:
+                dl_dir = apppaths.app_dir() / "downloads"
+                last = {"pct": -1}
+
+                def prog(done, total):
+                    if total:
+                        pct = int(done * 100 / total)
+                        frac = done / total
+                        # 进度条每 1% 更新，日志每 5% 记一行
+                        self._dl_set_progress(
+                            frac, f"Rust 版下载 {done//1024//1024}/{total//1024//1024} MB")
+                        if pct - last["pct"] >= 5:
+                            last["pct"] = pct
+                            msg = f"下载 {pct}%  ({done//1024//1024}/{total//1024//1024} MB)"
+                            self.q.put(f"[Rust] {msg}")
+                            self._ui(lambda m=msg: self._dl_write(f"[Rust] {m}"))
+
+                def rust_log(m):
+                    self.q.put(f"[Rust] {m}")
+                    self._ui(lambda mm=m: self._dl_write(f"[Rust] {mm}"))
+
+                setup = _sun.download_setup(dl_dir, log=rust_log, progress=prog)
+                self._dl_set_progress(1.0, "下载完成，正在安装")
+                code = _sun.run_installer(setup, log=rust_log)
+                info = _sun.find_install()
+                if info:
+                    self.cfg["sunrise_dir"] = str(info["dir"])
+                    save_cfg(self.cfg)
+                    self.q.put(f"[Rust] ✅ 安装成功：{info['dir']}")
+                    self._ui(lambda: messagebox.showinfo(
+                        "安装完成",
+                        f"Sunrise 已安装到：\n{info['dir']}\n\n"
+                        "现在可以点「用启动器启动」直接进游戏。"))
+                else:
+                    self.q.put(f"[Rust] ⚠️ 安装程序退出码 {code}，但没找到安装目录")
+                    self._dl_set_progress(0.0, "")
+                    self._ui(lambda: messagebox.showwarning(
+                        "没找到安装目录",
+                        "安装可能没完成或装到了别处。\n"
+                        "可以手动装好后，用「用启动器启动」选目录。"))
+            except Exception as e:
+                self.q.put(f"[Rust] ❌ 安装失败：{e}")
+                self._dl_set_progress(0.0, "Rust 版下载失败")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _launch_sunrise(self):
+        """用 Sunrise Launch API 启动 Rust 版（账号复用本启动器登录）"""
+        import sunrise as _sun
+
+        # 1) 必须有微软账号
+        acc = core.load_account("msa")
+        if not (acc and core.account_valid(acc)):
+            messagebox.showinfo(
+                "需要正版账号",
+                "Rust 版（Sunrise）要求：\n"
+                "· 微软账号登录\n· 且该账号拥有 Java 版\n\n"
+                "请先把登录模式切成「正版」并登录。")
+            return
+
+        # 2) 找安装位置
+        info = _sun.find_install()
+        if not info:
+            from tkinter import filedialog
+            messagebox.showinfo(
+                "还没装 Sunrise",
+                "我这边没找到 Sunrise 安装目录。\n\n"
+                "步骤：\n"
+                "1. 浏览器打开 playsunrise.net/download\n"
+                "2. 下载安装 sunrise-launcher-setup.exe\n"
+                "3. 装完后回来再点这个按钮\n\n"
+                "接下来会让你选 Sunrise 的安装目录。")
+            d = filedialog.askdirectory(title="选择 Sunrise 安装目录（含 sunrise-client.exe）")
+            if not d:
+                return
+            info = {"dir": Path(d), "client": Path(d) / "sunrise-client.exe",
+                    "prepare": Path(d) / "sunrise-prepare.exe"}
+            if not info["client"].exists():
+                messagebox.showerror("目录不对",
+                                     "这个目录里没有 sunrise-client.exe，请重新选择。")
+                return
+            self.cfg["sunrise_dir"] = str(info["dir"])
+            save_cfg(self.cfg)
+        else:
+            self.cfg["sunrise_dir"] = str(info["dir"])
+            save_cfg(self.cfg)
+
+        inst_root = apppaths.app_dir() / "sunrise"
+        resources = inst_root / "resources"
+        instance = inst_root / "instance"
+
+        self._log(f"Sunrise 目录：{info['dir']}")
+        self.launch_btn.configure(state="disabled", text="Rust 版启动中…")
+
+        def work():
+            try:
+                # 3) 准备资源（已有就跳过）
+                marker = resources / ".prepared"
+                def rust_log2(m):
+                    self.q.put(f"[Rust] {m}")
+                    self._ui(lambda mm=m: self._dl_write(f"[Rust] {mm}"))
+
+                if not marker.exists():
+                    _sun.prepare(info["dir"], core.MC_DIR, resources, log=rust_log2)
+                    marker.write_text("ok", encoding="utf-8")
+                else:
+                    self.q.put("[Rust] 资源已准备好，跳过准备步骤")
+
+                # 4) 启动
+                session = _sun.build_session(acc)
+                proc = _sun.launch(info["dir"], resources, instance, session,
+                                   log=rust_log2)
+                self.q.put(f"[Rust] 已启动（PID {proc.pid}）")
+
+                def watch():
+                    try:
+                        code = proc.wait(timeout=60 * 60 * 4)
+                        err = (proc.stderr.read() or b"").decode("utf-8", "replace") if proc.stderr else ""
+                        if code == 0:
+                            self.q.put("[Rust] 游戏已退出")
+                        elif code == 2:
+                            self.q.put(f"[Rust] 参数被拒绝：{err.strip()[:200]}")
+                        else:
+                            self.q.put(f"[Rust] 退出码 {code}：{err.strip()[-300:]}")
+                    except Exception as e:
+                        self.q.put(f"[Rust] 监控失败：{e}")
+                threading.Thread(target=watch, daemon=True).start()
+            except Exception as e:
+                self.q.put(f"[Rust] ❌ 启动失败：{e}")
+            finally:
+                self._ui(lambda: self.launch_btn.configure(state="normal", text="启 动 游 戏"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _open_ext_programs(self):
+        """外部程序启动项（Horizon / 其他非 Java 程序）"""
+        progs = self.cfg.get("ext_programs") or []
+        win = ctk.CTkToplevel(self)
+        win.title("外部程序")
+        win.geometry("560x420")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+
+        ctk.CTkLabel(win, text="外部程序启动项", anchor="w",
+                     font=("Microsoft YaHei", 15, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=18, pady=(16, 2))
+        ctk.CTkLabel(win, text="用来启动不是 Java 版的程序（比如 Rust 版 Horizon）",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=18, pady=(0, 8))
+
+        lst = ctk.CTkScrollableFrame(win, fg_color=BG_CARD, corner_radius=10)
+        lst.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+
+        def render():
+            for w in lst.winfo_children():
+                w.destroy()
+            items = self.cfg.get("ext_programs") or []
+            if not items:
+                ctk.CTkLabel(lst, text="还没有添加。点下面「添加程序」，选它的 exe 即可",
+                             font=("Microsoft YaHei", 11),
+                             text_color=TEXT_FAINT).pack(pady=24)
+                return
+            for i, it in enumerate(items):
+                row = ctk.CTkFrame(lst, fg_color=BG_INPUT, corner_radius=8)
+                row.pack(fill="x", padx=4, pady=3)
+                ctk.CTkLabel(row, text=it.get("name", "?"), anchor="w",
+                             font=("Microsoft YaHei", 11, "bold"),
+                             text_color=TEXT_STRONG).pack(side="left", padx=10)
+                ctk.CTkLabel(row, text=it.get("path", "")[:46], anchor="w",
+                             font=("Consolas", 9),
+                             text_color=TEXT_DIM).pack(side="left", padx=6)
+
+                def launch(p=it.get("path")):
+                    try:
+                        import subprocess
+                        subprocess.Popen([p], cwd=str(Path(p).parent),
+                                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+                        self._log(f"已启动外部程序：{p}")
+                    except Exception as e:
+                        self._log(f"启动失败：{e}")
+
+                def remove(idx=i):
+                    items2 = self.cfg.get("ext_programs") or []
+                    if 0 <= idx < len(items2):
+                        items2.pop(idx)
+                        self.cfg["ext_programs"] = items2
+                        save_cfg(self.cfg)
+                        render()
+
+                ctk.CTkButton(row, text="启动", width=56, height=24, corner_radius=6,
+                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                              font=("Microsoft YaHei", 9),
+                              command=launch).pack(side="right", padx=6)
+                ctk.CTkButton(row, text="删除", width=52, height=24, corner_radius=6,
+                              fg_color=BG_BTN, hover_color="#3A1D1F", text_color="#E5484D",
+                              font=("Microsoft YaHei", 9),
+                              command=remove).pack(side="right")
+
+        def add():
+            from tkinter import filedialog
+            p = filedialog.askopenfilename(
+                parent=win, title="选择程序",
+                filetypes=[("程序", "*.exe"), ("所有文件", "*.*")])
+            if not p:
+                return
+            items = self.cfg.get("ext_programs") or []
+            items.append({"name": Path(p).stem, "path": p})
+            self.cfg["ext_programs"] = items
+            save_cfg(self.cfg)
+            render()
+            self._log(f"已添加外部程序：{Path(p).name}")
+
+        render()
+        brow = ctk.CTkFrame(win, fg_color="transparent")
+        brow.pack(fill="x", padx=16, pady=(0, 14))
+        ctk.CTkButton(brow, text="添加程序", width=110, height=32, corner_radius=8,
+                      fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 11, "bold"),
+                      command=add).pack(side="left")
+        ctk.CTkButton(brow, text="关闭", width=80, height=32, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      command=win.destroy).pack(side="right")
+
+    def _open_3rd_login(self, preset=None):
+        """第三方（Yggdrasil / LittleSkin）登录窗口"""
+        import auth3rd
+
+        win = ctk.CTkToplevel(self)
+        win.title("第三方登录")
+        win.geometry("460x350")
+        win.configure(fg_color=BG_MAIN)
+        win.transient(self)
+        win.grab_set()
+
+        ctk.CTkLabel(win, text="第三方账号登录", anchor="w",
+                     font=("Microsoft YaHei", 15, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=20, pady=(16, 2))
+        ctk.CTkLabel(win, text="支持 LittleSkin 及任意 Yggdrasil 服务器",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=20, pady=(0, 10))
+
+        body = ctk.CTkFrame(win, fg_color="transparent")
+        body.pack(fill="x", padx=20)
+        ctk.CTkLabel(body, text="服务器", anchor="w", width=60,
+                     font=("Microsoft YaHei", 11)).pack(side="left")
+        _default_api = ((preset or {}).get("api")
+                        or self.cfg.get("yggdrasil_api")
+                        or auth3rd.DEFAULT_API)
+        api_var = ctk.StringVar(value=_default_api)
+        ctk.CTkEntry(body, textvariable=api_var, height=30).pack(side="left", fill="x", expand=True)
+
+        preset_row = ctk.CTkFrame(win, fg_color="transparent")
+        preset_row.pack(fill="x", padx=20, pady=(6, 0))
+        for name, url in auth3rd.PRESETS.items():
+            if "example" in url:
+                continue
+            ctk.CTkButton(preset_row, text=name, width=110, height=24, corner_radius=6,
+                          fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                          font=("Microsoft YaHei", 9),
+                          command=lambda u=url: api_var.set(u)).pack(side="left", padx=(0, 6))
+
+        r1 = ctk.CTkFrame(win, fg_color="transparent")
+        r1.pack(fill="x", padx=20, pady=(10, 0))
+        ctk.CTkLabel(r1, text="邮箱/用户名", anchor="w", width=78,
+                     font=("Microsoft YaHei", 11)).pack(side="left")
+        user_entry = ctk.CTkEntry(r1, height=30)
+        user_entry.pack(side="left", fill="x", expand=True)
+
+        r2 = ctk.CTkFrame(win, fg_color="transparent")
+        r2.pack(fill="x", padx=20, pady=(8, 0))
+        ctk.CTkLabel(r2, text="密码", anchor="w", width=78,
+                     font=("Microsoft YaHei", 11)).pack(side="left")
+        pwd_entry = ctk.CTkEntry(r2, height=30, show="*")
+        pwd_entry.pack(side="left", fill="x", expand=True)
+
+        rem_row = ctk.CTkFrame(win, fg_color="transparent")
+        rem_row.pack(fill="x", padx=20, pady=(6, 0))
+        rem_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(rem_row, text="记住账号（仅本机，下次拖入自动登录）",
+                        variable=rem_var, checkbox_width=16, checkbox_height=16,
+                        font=("Microsoft YaHei", 10), fg_color=ACCENT).pack(side="left")
+
+        status = ctk.CTkLabel(win, text="", anchor="w", font=("Microsoft YaHei", 10),
+                              text_color=TEXT_DIM)
+        status.pack(fill="x", padx=20, pady=(10, 0))
+
+        def do_login():
+            api = api_var.get().strip()
+            user = user_entry.get().strip()
+            pwd = pwd_entry.get()
+            if not api.startswith("http"):
+                status.configure(text="服务器地址要以 http(s):// 开头", text_color="#E5484D")
+                return
+            if not user or not pwd:
+                status.configure(text="请填写邮箱/用户名和密码", text_color="#E5484D")
+                return
+            status.configure(text="登录中…", text_color="#E0A800")
+            btn.configure(state="disabled")
+
+            def work():
+                try:
+                    acc = auth3rd.authenticate(api, user, pwd)
+                    import json as _json
+                    core.save_account(acc)
+                    core.MODE = "3rd"
+                    self.cfg["mode"] = "第三方"
+                    save_cfg(self.cfg)
+                    self._ui(lambda: self.mode_var.set("第三方"))
+                    self._ui(self._refresh_account)
+                    self.q.put(f"✅ 第三方登录成功：{acc['name']}（{acc.get('server_name','')}）")
+                    self._ui(win.destroy)
+                    if rem_var.get():
+                        self._remember_3rd(api, user, pwd)
+                except Exception as e:
+                    msg = str(e)
+                    if "401" in msg or "403" in msg:
+                        msg = "账号或密码错误"
+                    elif "timed out" in msg or "Timeout" in msg:
+                        msg = "连接超时，检查网络或服务器地址"
+                    self.q.put(f"❌ 第三方登录失败：{msg}")
+                    self._ui(lambda: status.configure(text=f"❌ {msg}", text_color="#E5484D"))
+                    self._ui(lambda: btn.configure(state="normal"))
+            threading.Thread(target=work, daemon=True).start()
+
+        btn = ctk.CTkButton(win, text="登录", height=34, corner_radius=8,
+                            fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                            font=("Microsoft YaHei", 12, "bold"), command=do_login)
+        btn.pack(fill="x", padx=20, pady=(14, 6))
+        pwd_entry.bind("<Return>", lambda ev: do_login())
+
+        ctk.CTkButton(win, text="从文件导入账号（拖拽失败用这个）", height=28,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: (win.destroy(), self._import_account_file())
+                      ).pack(fill="x", padx=20, pady=(0, 6))
+
+        ctk.CTkLabel(win, text="提示：也可以把账号文件直接拖进主窗口，会自动识别",
+                     anchor="w", font=("Microsoft YaHei", 9),
+                     text_color=TEXT_DIM).pack(fill="x", padx=20)
 
     def _ms_login(self):
         import subprocess
@@ -3853,6 +4991,29 @@ class App(ctk.CTk):
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
 
+        # ---- 账号与隐私 ----
+        acc_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
+        acc_box.pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkLabel(acc_box, text="账号与隐私", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(acc_box, text="发布/分享前建议点一次，清空本机所有账号凭据",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+        exp_row = ctk.CTkFrame(acc_box, fg_color="transparent")
+        exp_row.pack(fill="x", padx=16, pady=(0, 6))
+        ctk.CTkButton(exp_row, text="导出账号文件", width=140, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 11),
+                      command=self._export_account_file).pack(side="left")
+        ctk.CTkLabel(exp_row, text="可选路径、可建快捷方式（拖入即登录）",
+                     anchor="w", font=("Microsoft YaHei", 9),
+                     text_color=TEXT_DIM).pack(side="left", padx=8)
+        ctk.CTkButton(acc_box, text="退出全部账号并清除凭据", width=200, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color="#3A1D1F",
+                      text_color="#E5484D", font=("Microsoft YaHei", 11),
+                      command=self._logout_all).pack(padx=16, pady=(0, 12), anchor="w")
+
         # ---- 讨论区隐私 ----
         priv_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
         priv_box.pack(fill="x", padx=20, pady=(0, 8))
@@ -3872,7 +5033,20 @@ class App(ctk.CTk):
             save_cfg(self.cfg)
             self._log(f"讨论区显示地区：{'开启' if ip_cb.get() else '关闭'}")
         ip_cb.configure(command=save_ip)
-        ctk.CTkLabel(priv_box, text="只显示到城市级 + 打码 IP（如 49.72.*.*），不会暴露完整地址",
+        pc_cb = ctk.CTkCheckBox(priv_box, text="发帖时附带电脑配置（系统/CPU/内存/显卡/硬盘）",
+                                font=("Microsoft YaHei", 11),
+                                checkbox_width=18, checkbox_height=18, fg_color=ACCENT)
+        pc_cb.pack(fill="x", padx=16, pady=(0, 4))
+        if self.cfg.get("board_show_pc", True):
+            pc_cb.select()
+
+        def save_pc():
+            self.cfg["board_show_pc"] = bool(pc_cb.get())
+            save_cfg(self.cfg)
+            self._log(f"帖子显示电脑配置：{'开启' if pc_cb.get() else '关闭'}")
+        pc_cb.configure(command=save_pc)
+
+        ctk.CTkLabel(priv_box, text="配置只用于帮别人排查问题，不含序列号等隐私",
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
 
@@ -4232,28 +5406,193 @@ class App(ctk.CTk):
             return
         mods = core.list_mods(folder)
         on = sum(1 for m in mods if m["enabled"])
-        self.mod_info.configure(text=f"{folder.name}: {len(mods)} 个模组（启用 {on}）  ·  {folder}")
+        _short = f"{folder.name}：{len(mods)} 个模组（启用 {on}）"
+        if len(_short) > 46:
+            _short = _short[:46] + "…"
+        self.mod_info.configure(text=_short)
+        try:
+            setattr(self.mod_info, "_tip", f"文件夹：{folder}")
+        except Exception:
+            pass
         if not mods:
-            ctk.CTkLabel(self.mod_list, text="这个目录没有模组",
-                         font=("Segoe UI", 11), text_color=TEXT_DIM).pack(pady=24)
+            ctk.CTkLabel(self.mod_list, text=f"这个目录没有模组\n{folder}",
+                         font=("Segoe UI", 11), text_color=TEXT_DIM).pack(pady=(18, 6))
+            # 只提示，不做可点击列表（避免报错）
+            try:
+                found = []
+                vroot = Path(core.MC_DIR) / "versions"
+                if vroot.exists():
+                    for vd in vroot.iterdir():
+                        md = vd / "mods"
+                        if md.is_dir():
+                            n = len([x for x in md.iterdir() if ".jar" in x.name.lower()])
+                            if n:
+                                found.append(f"{vd.name}（{n}）")
+                if found:
+                    ctk.CTkLabel(self.mod_list,
+                                 text="这些版本有模组，去左侧版本列表切换：\n" +
+                                      "、".join(sorted(found)[:8]),
+                                 font=("Microsoft YaHei", 10),
+                                 text_color=TEXT_DIM,
+                                 wraplength=760, justify="left").pack(pady=(6, 10))
+            except Exception:
+                pass
             return
+
+        self._mod_desc_labels = {}
+        pending = []          # (path, desc_label, 原文)
+
         for m in mods:
-            row = ctk.CTkFrame(self.mod_list, fg_color="transparent")
-            row.pack(fill="x", padx=8, pady=2)
+            box = ctk.CTkFrame(self.mod_list, fg_color="transparent")
+            box.pack(fill="x", padx=8, pady=2)
+
+            row = ctk.CTkFrame(box, fg_color="transparent")
+            row.pack(fill="x")
+
             var = ctk.BooleanVar(value=m["enabled"])
-            cb = ctk.CTkCheckBox(row, text="", width=24, variable=var,
-                                 checkbox_width=18, checkbox_height=18,
-                                 command=lambda mm=m: self._toggle(mm))
-            cb.pack(side="left", padx=(6, 6))
-            lbl = ctk.CTkLabel(row, text=m["name"], anchor="w", font=("Segoe UI", 12),
+            ctk.CTkCheckBox(row, text="", width=24, variable=var,
+                            checkbox_width=18, checkbox_height=18,
+                            command=lambda mm=m: self._toggle(mm)).pack(side="left", padx=(6, 6))
+
+            # 读取模组内部信息（有缓存，很快）
+            try:
+                _nm = m["name"].lower()
+                _is_jar = ".jar" in _nm
+                info = modinfo.read_mod(m["path"]) if _is_jar else {}
+            except Exception:
+                info = {}
+            title = info.get("name") or m["name"]
+            ver = info.get("version") or ""
+            title_txt = title + (f"  v{ver}" if ver and ver not in title else "")
+
+            if not hasattr(self, "_mod_name_labels"):
+                self._mod_name_labels = {}
+            lbl = ctk.CTkLabel(row, text=title_txt, anchor="w",
+                               font=("Segoe UI", 12),
                                text_color=TEXT_STRONG if m["enabled"] else TEXT_FAINT)
             lbl.pack(side="left", fill="x", expand=True)
+            if info.get("name") and info.get("name") != m["name"]:
+                lbl.configure(text_color=TEXT_STRONG if m["enabled"] else TEXT_FAINT)
+                lbl._tip = f"文件：{m['name']}"
+
             ctk.CTkLabel(row, text=f"{m['size'] / 1048576:.1f} MB", width=70,
                          font=("Segoe UI", 10), text_color=TEXT_FAINT).pack(side="left")
+
+            try:
+                self._mod_name_labels[m["path"]] = (lbl, title)
+            except Exception:
+                pass
+
+            desc = modinfo.short_desc(info, 140)
+            if desc:
+                dlbl = ctk.CTkLabel(box, text=desc, anchor="w", justify="left",
+                                    wraplength=780, font=("Microsoft YaHei", 10),
+                                    text_color=TEXT_DIM)
+                dlbl.pack(fill="x", padx=(54, 8), pady=(0, 2))
+                self._mod_desc_labels[m["path"]] = dlbl
+                # 没有中文才翻译
+                if not translate.has_chinese(desc):
+                    pending.append((m["path"], desc))
+                if title and not translate.has_chinese(title) and len(title) > 3:
+                    pending.append((m["path"], title, "name"))
+
             ctk.CTkButton(row, text="删除", width=52, height=24, corner_radius=6,
                           fg_color="transparent", hover_color="#3A1D1F",
                           text_color="#E5484D", font=("Segoe UI", 11),
                           command=lambda mm=m: self._delete_mod(mm)).pack(side="left", padx=4)
+
+        # 后台翻译（不阻塞界面）
+        if pending:
+            def work():
+                for item in pending[:60]:
+                    path, src_text = item[0], item[1]
+                    kind = item[2] if len(item) > 2 else "desc"
+                    try:
+                        zh = translate.translate(src_text)
+                        if not (zh and zh != src_text and translate.has_chinese(zh)):
+                            continue
+                        def apply(p=path, z=zh, k=kind):
+                            if k == "name":
+                                rec = getattr(self, "_mod_name_labels", {}).get(p)
+                                if rec:
+                                    lb, orig = rec
+                                    try:
+                                        lb.configure(text=f"{orig}（{z[:20]}）")
+                                    except Exception:
+                                        pass
+                            else:
+                                lb = getattr(self, "_mod_desc_labels", {}).get(p)
+                                if lb is not None:
+                                    try:
+                                        lb.configure(text=z[:160])
+                                    except Exception:
+                                        pass
+                        self._ui(apply)
+                    except Exception:
+                        pass
+            threading.Thread(target=work, daemon=True).start()
+
+    def _retranslate_mods(self):
+        """强制重新翻译所有模组的名称和简介"""
+        if not hasattr(self, "mod_list"):
+            return
+        folder = self._mods_folder()
+        if not folder:
+            self.mod_info.configure(text="请先选择版本")
+            return
+        try:
+            self._refresh_mods()
+            labels = getattr(self, "_mod_desc_labels", {}) or {}
+            names = getattr(self, "_mod_name_labels", {}) or {}
+            pairs = []
+            for path in set(list(labels.keys()) + list(names.keys())):
+                try:
+                    info = modinfo.read_mod(path)
+                    desc = modinfo.short_desc(info, 140)
+                    if desc:
+                        pairs.append((path, desc, "desc"))
+                    nm = info.get("name") or ""
+                    if nm and len(nm) > 3:
+                        pairs.append((path, nm, "name"))
+                except Exception:
+                    pass
+            if not pairs:
+                self.mod_info.configure(text="没有可翻译的模组")
+                return
+            self.mod_info.configure(text=f"正在重新翻译 {len(pairs)} 项…")
+
+            def work():
+                ok = 0
+                for path, src, kind in pairs:
+                    try:
+                        zh = translate.translate(src, force=True)
+                        if zh and zh != src and translate.has_chinese(zh):
+                            ok += 1
+
+                            def apply(p=path, z=zh, k=kind):
+                                if k == "name":
+                                    rec = getattr(self, "_mod_name_labels", {}).get(p)
+                                    if rec:
+                                        lb, orig = rec
+                                        try:
+                                            lb.configure(text=f"{orig}（{z[:20]}）")
+                                        except Exception:
+                                            pass
+                                else:
+                                    lb = getattr(self, "_mod_desc_labels", {}).get(p)
+                                    if lb is not None:
+                                        try:
+                                            lb.configure(text=z[:160])
+                                        except Exception:
+                                            pass
+                            self._ui(apply)
+                    except Exception:
+                        pass
+                self._ui(lambda: self.mod_info.configure(
+                    text=f"翻译完成：{ok}/{len(pairs)} 项"))
+            threading.Thread(target=work, daemon=True).start()
+        except Exception as e:
+            self.mod_info.configure(text=f"翻译失败：{e}")
 
     def _toggle(self, mod):
         core.toggle_mod(mod["path"])
@@ -4297,6 +5636,53 @@ class App(ctk.CTk):
         row.pack(fill="x", pady=(0, 6))
         ctk.CTkLabel(row, text="下载源", font=("Microsoft YaHei", 12),
                      text_color=TEXT_SUB).pack(side="left", padx=(0, 6))
+
+        # ---- Rust 版（社区重写）入口 ----
+        rust_box = ctk.CTkFrame(p, corner_radius=12, fg_color="#1A1625")
+        rust_box.pack(fill="x", pady=(0, 8))
+        rh = ctk.CTkFrame(rust_box, fg_color="transparent")
+        rh.pack(fill="x", padx=14, pady=(10, 2))
+        ctk.CTkLabel(rh, text="🦀 Rust 版（Horizon）", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color="#E8B44C").pack(side="left")
+        ctk.CTkLabel(rh, text="社区用 Rust 重写的 Java 版 26.3", anchor="w",
+                     font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(side="left", padx=8)
+
+        ctk.CTkLabel(rust_box, anchor="w", justify="left",
+                     text="官方要求（原文提炼）：\n"
+                          "· Windows 10 或 11，显卡需支持 Vulkan 或 DirectX 12\n"
+                          "· 需要一个拥有 Minecraft: Java Edition 的微软账号（启动器里登录）\n"
+                          "· 需要你自己的 Java 版 26.3 游戏文件（sunrise-prepare 从你本地转换）\n"
+                          "· Java 模组（Fabric/Forge 的 jar）不通用，Sunrise 有自己的一套\n"
+                          "· 首次启动要读取你的 .minecraft 生成资源，比较慢",
+                     font=("Microsoft YaHei", 10),
+                     text_color="#C9A227").pack(fill="x", padx=14, pady=(2, 6))
+
+        rr = ctk.CTkFrame(rust_box, fg_color="transparent")
+        rr.pack(fill="x", padx=14, pady=(0, 10))
+        ctk.CTkButton(rr, text="下载 26.3 游戏文件", width=150, height=28,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: self._jump_download("26.3")).pack(side="left")
+        ctk.CTkButton(rr, text="打开 Horizon 官网", width=150, height=28,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: self._open_url("https://playhorizon.dev/")
+                      ).pack(side="left", padx=8)
+        ctk.CTkButton(rr, text="查看源码仓库", width=130, height=28,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=lambda: self._open_url("https://github.com/sunrise-org/sunrise")
+                      ).pack(side="left")
+        ctk.CTkButton(rr, text="一键安装", width=96, height=28,
+                      corner_radius=8, fg_color="#8A5CF6", hover_color="#7C4DFF",
+                      font=("Microsoft YaHei", 10, "bold"),
+                      command=self._install_sunrise).pack(side="left", padx=(8, 0))
+        ctk.CTkButton(rr, text="用启动器启动", width=120, height=28,
+                      corner_radius=8, fg_color=ACCENT, hover_color=ACCENT_HOVER,
+                      font=("Microsoft YaHei", 10, "bold"),
+                      command=self._launch_sunrise).pack(side="left", padx=(8, 0))
         self.src_var = ctk.StringVar(value=self.cfg.get("source", "官方源"))
         src_menu = ctk.CTkOptionMenu(row, values=downloader.source_names(),
                                      variable=self.src_var, width=160, height=30,
@@ -4447,6 +5833,8 @@ class App(ctk.CTk):
         self._dl_lazy["服务器插件"] = lambda: self._build_plugin_page(tab_plugin)
 
     def _dl_write(self, msg):
+        if not hasattr(self, "dl_log"):
+            return
         self.dl_log.configure(state="normal")
         self.dl_log.insert("end", msg + "\n")
         self.dl_log.see("end")
@@ -4511,6 +5899,7 @@ class App(ctk.CTk):
                 lazy[name]()
                 self._dl_built.add(name)
                 self._attach_tips()
+                self._register_dnd_all()
             except Exception as e:
                 self._log(f"子页面初始化失败：{e}")
 
@@ -4549,7 +5938,32 @@ class App(ctk.CTk):
             ids = ids[:400]
         self._set_version_list(ids, latest)
 
+    def _open_url(self, url):
+        try:
+            import webbrowser
+            webbrowser.open(url)
+            self._log(f"已打开：{url}")
+        except Exception as e:
+            self._log(f"打开失败：{e}")
+
+    def _jump_download(self, ver):
+        """定位到某个版本：拉到列表后自动选中"""
+        try:
+            if not getattr(self, "_version_ids", None):
+                self._log("正在拉取版本列表…")
+                self._load_version_list()
+                self.after(3000, lambda: self._jump_download(ver))
+                return
+            if ver in self._version_ids:
+                self._choose_version(ver)
+                self._log(f"已选中 {ver}，点右侧「开始下载」")
+            else:
+                self._log(f"版本列表里没有 {ver}（可能归在其它分类里）")
+        except Exception as e:
+            self._log(f"定位失败：{e}")
+
     def _set_version_list(self, ids, latest):
+        self._version_ids = list(ids)
         for w in self.vlist.winfo_children():
             w.destroy()
         self.vrows.clear()
