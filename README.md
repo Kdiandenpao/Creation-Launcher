@@ -1,9 +1,19 @@
 # CL 创造启动器（Beta）
 
-> 一个给 Minecraft Java 版玩家用的保姆级启动器
-> 开箱即用 · 免费 · 支持一键开服
+## ⬇️ 下载
+
+| 渠道 | 地址 |
+|---|---|
+| **网盘（推荐，国内快）** | https://wwbqh.lanzouc.com/iGuB94hrw5de **提取码：ex9d** |
+| 源码（GitHub） | https://github.com/Kdiandenpao/Creation-Launcher |
+| 源码备份 | 见 Releases 或网盘内 `CL-源码备份-*.zip` |
+
+> 网盘内是完整包（安装包 + 说明 + 截图），下载后解压，双击「安装.bat」。
+> 系统要求：Windows 10/11 64 位。
 
 ---
+
+
 
 ## 一、这个启动器能干什么
 
