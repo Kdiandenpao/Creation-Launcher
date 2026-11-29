@@ -57,6 +57,7 @@ class TaskbarProgress:
         self.hwnd = int(hwnd or 0)
         self._ptr = None
         self._ok = False
+        self._ovl_hicon = None
         self.error_text = ""
         try:
             _com_init()
@@ -128,3 +129,64 @@ class TaskbarProgress:
     @property
     def available(self):
         return self._ok
+
+    # ---------------- 任务栏百分比徽标（比进度条更显眼） ----------------
+    def set_overlay(self, pct):
+        """在任务栏图标右下角显示百分比徽标"""
+        if not self._ok:
+            return False
+        try:
+            import os
+            import tempfile
+            from PIL import Image, ImageDraw, ImageFont
+
+            pct = max(0, min(100, int(round(float(pct)))))
+            cache = getattr(self, "_ovl_cache", None)
+            if cache is None:
+                cache = self._ovl_cache = {}
+            path = cache.get(pct)
+            if path is None or not os.path.exists(path):
+                im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+                d = ImageDraw.Draw(im)
+                color = (46, 204, 113, 255) if pct < 100 else (52, 152, 219, 255)
+                d.ellipse([1, 1, 31, 31], fill=color)
+                try:
+                    font = ImageFont.truetype("arialbd.ttf", 15 if pct >= 10 else 17)
+                except Exception:
+                    font = ImageFont.load_default()
+                d.text((16, 16), str(pct), font=font, fill="white", anchor="mm")
+                path = os.path.join(tempfile.gettempdir(), f"cl_tb_{pct}.ico")
+                im.save(path, sizes=[(32, 32)])
+                cache[pct] = path
+
+            if self._ovl_hicon:
+                try:
+                    ctypes.windll.user32.DestroyIcon(self._ovl_hicon)
+                except Exception:
+                    pass
+            hicon = ctypes.windll.user32.LoadImageW(None, path, 1, 0, 0, 0x10)
+            self._ovl_hicon = hicon
+            vtbl = ctypes.cast(self._ptr,
+                               ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, ctypes.c_void_p,
+                                    ctypes.c_void_p, ctypes.c_wchar_p)(vtbl[18])
+            fn(self._ptr, ctypes.c_void_p(self.hwnd), ctypes.c_void_p(hicon), None)
+            return True
+        except Exception:
+            return False
+
+    def clear_overlay(self):
+        if not self._ok:
+            return False
+        try:
+            vtbl = ctypes.cast(self._ptr,
+                               ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            fn = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, ctypes.c_void_p,
+                                    ctypes.c_void_p, ctypes.c_wchar_p)(vtbl[18])
+            fn(self._ptr, ctypes.c_void_p(self.hwnd), None, None)
+            if getattr(self, "_ovl_hicon", None):
+                ctypes.windll.user32.DestroyIcon(self._ovl_hicon)
+                self._ovl_hicon = None
+            return True
+        except Exception:
+            return False

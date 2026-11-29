@@ -7424,16 +7424,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 pass
         self._ui(lambda: self.after(2500, reset))
 
-    def _init_taskbar(self):
-        """初始化任务栏进度条（PCL 同款）"""
+    def _init_taskbar(self, tries=0):
+        """初始化任务栏进度条（窗口真正显示后再初始化，失败重试）"""
         try:
+            if not self.winfo_viewable() and tries < 20:
+                self.after(500, lambda: self._init_taskbar(tries + 1))
+                return
             import taskbar_progress as tb
             hwnd = tb.taskbar_hwnd(self)
             self._tb = tb.TaskbarProgress(hwnd)
             if self._tb.available:
                 self._log("任务栏进度条已启用")
+                # 上次遗留的进度清掉
+                self._tb.clear()
+                self._tb.clear_overlay()
             else:
                 self._log(f"任务栏进度不可用：{self._tb.error_text}")
+                if tries < 20:
+                    self.after(500, lambda: self._init_taskbar(tries + 1))
         except Exception as e:
             self._tb = None
             self._log(f"任务栏进度初始化失败：{e}")
@@ -7445,15 +7453,28 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 return
             if frac is None:
                 self._tb.indeterminate()
+                self._tb.set_overlay(0)
             elif frac >= 0.999:
                 self._tb.clear()
+                self._tb.clear_overlay()
             else:
                 self._tb.set(frac)
+                self._tb.set_overlay(frac * 100)
         except Exception:
             pass
 
     def _set_global_progress(self, frac=None, text=None, done=None, total=None):
         """底部总进度条 + 悬浮小球（线程安全）"""
+        # 窗口标题也显示进度（任务栏悬停可见）
+        try:
+            if frac is None:
+                pass
+            elif frac >= 0.999:
+                self.title("CL 创造启动器")
+            else:
+                self.title(f"CL 创造启动器 · {text or '下载中'} {frac*100:.0f}%")
+        except Exception:
+            pass
         def apply():
             try:
                 if frac is not None:
