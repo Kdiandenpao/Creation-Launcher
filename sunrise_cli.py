@@ -249,8 +249,75 @@ def version_installed(exe: Path) -> bool:
     return "installed" in out.lower()
 
 
+def _proxy_url():
+    """读设置里的代理，返回 http://host:port 或 None"""
+    try:
+        cfgp = apppaths.app_dir() / "config.json"
+        if not cfgp.exists():
+            return None
+        d = json.loads(cfgp.read_text(encoding="utf-8"))
+        if not d.get("proxy_enabled"):
+            return None
+        url = (d.get("proxy_url") or "").strip()
+        if not url:
+            return None
+        if "://" in url:
+            url = url.split("://", 1)[1]
+        return url
+    except Exception:
+        return None
+
+
+def _set_system_proxy(enable: bool, server: str = ""):
+    """临时设置 Windows 系统代理（Horizon 这类 Tauri 应用会读它）"""
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                             r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                             0, winreg.KEY_SET_VALUE | winreg.KEY_READ)
+        if enable:
+            old_enable = winreg.QueryValueEx(key, "ProxyEnable")[0]
+            try:
+                old_server = winreg.QueryValueEx(key, "ProxyServer")[0]
+            except Exception:
+                old_server = ""
+            winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, server)
+            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 1)
+            winreg.CloseKey(key)
+            return (old_enable, old_server)
+        winreg.CloseKey(key)
+    except Exception:
+        return None
+    return None
+
+
 def open_gui(exe: Path):
-    """直接打开 Sunrise 启动器界面（让用户自己装/登录）"""
+    """打开 Sunrise 界面；若设置了代理，临时开系统代理让它能连 GitHub"""
     import subprocess
+    import threading
+    import time as _t
+
+    proxy = _proxy_url()
+    backup = None
+    if proxy:
+        backup = _set_system_proxy(True, proxy)
+
     subprocess.Popen([str(exe)], cwd=str(Path(exe).parent), env=_proxy_env(),
                      creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+
+    # 8 秒后还原系统代理（够它发起请求，坏处是安装中段可能断）
+    if backup:
+        def restore():
+            _t.sleep(8)
+            try:
+                import winreg
+                key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                     r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                                     0, winreg.KEY_SET_VALUE)
+                winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, int(backup[0]))
+                if backup[1]:
+                    winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, backup[1])
+                winreg.CloseKey(key)
+            except Exception:
+                pass
+        threading.Thread(target=restore, daemon=True).start()

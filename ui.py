@@ -7045,7 +7045,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         ctk.CTkLabel(rust_box, anchor="w", justify="left",
                      text="✅ 本启动器已内置 Horizon 官方启动器（rust/sunrise-launcher.exe），"
                           "不用再去 GitHub 下载。\n"
-                          "⚠️ 不含游戏文件：首次用它打开后，在它里面下载 26.3 即可。\n\n"
+                          "⚠️ 不含游戏文件：首次用它打开后，在它里面下载 26.3 即可。\n"
+                          "💡 它的下载走 GitHub：请先开好 VPN（系统代理模式），"
+                          "或在「设置 → 网络代理」填代理地址，再点安装。\n\n"
                           "官方要求（原文提炼）：\n"
                           "· Windows 10 或 11，显卡需支持 Vulkan 或 DirectX 12\n"
                           "· 需要一个拥有 Minecraft: Java Edition 的微软账号（启动器里登录）\n"
