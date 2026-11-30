@@ -89,6 +89,45 @@ def _java_major(java: Path) -> int:
     return 0
 
 
+def _pcl_style_java_scan():
+    """借鉴 PCL 的扫描思路：注册表 + 常见安装目录"""
+    cands = []
+    try:
+        import winreg
+        roots = [r"SOFTWARE\JavaSoft\Java Runtime Environment",
+                 r"SOFTWARE\JavaSoft\Java Development Kit",
+                 r"SOFTWARE\JavaSoft\JRE",
+                 r"SOFTWARE\JavaSoft\JDK",
+                 r"SOFTWARE\WOW6432Node\JavaSoft\Java Runtime Environment",
+                 r"SOFTWARE\WOW6432Node\JavaSoft\Java Development Kit"]
+        for r in roots:
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r) as k:
+                    n = winreg.QueryInfoKey(k)[0]
+                    for i in range(n):
+                        home = winreg.QueryValueEx(
+                            winreg.OpenKey(k, winreg.EnumKey(k, i)), "JavaHome")[0]
+                        cands.append(Path(home) / "bin" / "java.exe")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    bases = [Path(r"C:\Program Files\Java"), Path(r"C:\Program Files (x86)\Java"),
+             Path(r"C:\Program Files\Eclipse Adoptium"), Path(r"C:\Program Files\Microsoft"),
+             Path(r"C:\Program Files\Amazon Corretto"), Path(r"C:\Program Files\Zulu"),
+             Path(r"C:\Program Files\BellSoft"), Path(r"C:\Program Files\Semeru")]
+    for b in bases:
+        try:
+            for d in b.glob("*"):
+                for sub in ("bin/java.exe", "bin/javaw.exe", "jre/bin/java.exe"):
+                    f = d / sub
+                    if f.exists():
+                        cands.append(f)
+        except Exception:
+            pass
+    return cands
+
+
 def available_javas() -> list:
     """列出所有能找到的 java 可执行文件 [(major, path)]"""
     out = []
@@ -106,6 +145,13 @@ def available_javas() -> list:
                 if exe.exists():
                     major = _runtime_major(d) or _java_major(exe)
                     out.append((major, exe))
+        except Exception:
+            pass
+    # PCL 风格扫描（注册表 + 常见目录）
+    for exe in _pcl_style_java_scan():
+        try:
+            if exe.exists():
+                out.append((_java_major(exe), exe))
         except Exception:
             pass
     # 系统 Java
