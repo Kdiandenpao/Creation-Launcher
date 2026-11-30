@@ -6495,6 +6495,67 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       command=lambda: apply_accent(hex_e.get())).pack(side="left")
         tip(hex_e, "支持 #RGB 或 #RRGGBB\n例如 #FF6B6B")
 
+        # ---- 背景底色 ----
+        bg_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
+        bg_box.pack(fill="x", padx=20, pady=(2, 8))
+        ctk.CTkLabel(bg_box, text="个性化 · 背景底色", anchor="w",
+                     font=("Microsoft YaHei", 13, "bold"),
+                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
+        ctk.CTkLabel(bg_box, text="点色块切换底色（会重启启动器生效）",
+                     anchor="w", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
+
+        bg_cur = self.cfg.get("bg") or {}
+        cur_main = (bg_cur.get("main") or BG_MAIN).upper()
+
+        bg_sw_row = ctk.CTkFrame(bg_box, fg_color="transparent")
+        bg_sw_row.pack(fill="x", padx=16, pady=(0, 8))
+
+        def apply_bg(name, colors):
+            main, card, inp, btn, hover = colors
+            self.cfg["bg"] = {"main": main, "card": card, "input": inp,
+                              "btn": btn, "btn_hover": hover, "preset": name}
+            save_cfg(self.cfg)
+            self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
+
+        for name, colors in BG_PRESETS.items():
+            cell = ctk.CTkFrame(bg_sw_row, fg_color="transparent")
+            cell.pack(side="left", padx=4)
+            b = ctk.CTkButton(cell, text="", width=34, height=34, corner_radius=8,
+                              fg_color=colors[0], hover_color=colors[0],
+                              border_width=3 if colors[0].upper() == cur_main else 0,
+                              border_color="#FFFFFF",
+                              command=lambda n=name, c=colors: apply_bg(n, c))
+            b.pack()
+            tip(b, f"{name}  底色 {colors[0]}")
+
+        # 自定义底色
+        bg_cus = ctk.CTkFrame(bg_box, fg_color="transparent")
+        bg_cus.pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkLabel(bg_cus, text="自定义底色", font=("Microsoft YaHei", 10),
+                     text_color=TEXT_SUB).pack(side="left")
+        bg_hex = ctk.CTkEntry(bg_cus, width=110, height=28, corner_radius=8,
+                              font=("Consolas", 11), placeholder_text="#RRGGBB")
+        bg_hex.pack(side="left", padx=6)
+        bg_hex.insert(0, cur_main)
+
+        def apply_custom_bg():
+            v = bg_hex.get().strip()
+            if not (v.startswith("#") and len(v) in (4, 7)):
+                self._log("底色格式要像 #12141A")
+                return
+            v = v.upper()
+            # 自动派生其余三层
+            apply_bg(f"自定义 {v}", (v, _mix(v, 0.10), _mix(v, -0.30),
+                                     _mix(v, 0.22), _mix(v, 0.32)))
+
+        ctk.CTkButton(bg_cus, text="应用", width=64, height=28, corner_radius=8,
+                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=apply_custom_bg).pack(side="left")
+        tip(bg_hex, "建议用深色（#101010 ~ #2A2A2A）\n"
+                    "太亮会和白色文字撞色")
+
         # ---- 作者自动回复 ----
         ar_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
         ar_box.pack(fill="x", padx=20, pady=(0, 8))
@@ -6773,66 +6834,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      anchor="w", font=("Microsoft YaHei", 10),
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 10))
 
-        # ---- 背景底色 ----
-        bg_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
-        bg_box.pack(fill="x", padx=20, pady=(2, 8))
-        ctk.CTkLabel(bg_box, text="个性化 · 背景底色", anchor="w",
-                     font=("Microsoft YaHei", 13, "bold"),
-                     text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
-        ctk.CTkLabel(bg_box, text="点色块切换底色（会重启启动器生效）",
-                     anchor="w", font=("Microsoft YaHei", 10),
-                     text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
-
-        bg_cur = self.cfg.get("bg") or {}
-        cur_main = (bg_cur.get("main") or BG_MAIN).upper()
-
-        bg_sw_row = ctk.CTkFrame(bg_box, fg_color="transparent")
-        bg_sw_row.pack(fill="x", padx=16, pady=(0, 8))
-
-        def apply_bg(name, colors):
-            main, card, inp, btn, hover = colors
-            self.cfg["bg"] = {"main": main, "card": card, "input": inp,
-                              "btn": btn, "btn_hover": hover, "preset": name}
-            save_cfg(self.cfg)
-            self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
-
-        for name, colors in BG_PRESETS.items():
-            cell = ctk.CTkFrame(bg_sw_row, fg_color="transparent")
-            cell.pack(side="left", padx=4)
-            b = ctk.CTkButton(cell, text="", width=34, height=34, corner_radius=8,
-                              fg_color=colors[0], hover_color=colors[0],
-                              border_width=3 if colors[0].upper() == cur_main else 0,
-                              border_color="#FFFFFF",
-                              command=lambda n=name, c=colors: apply_bg(n, c))
-            b.pack()
-            tip(b, f"{name}  底色 {colors[0]}")
-
-        # 自定义底色
-        bg_cus = ctk.CTkFrame(bg_box, fg_color="transparent")
-        bg_cus.pack(fill="x", padx=16, pady=(0, 12))
-        ctk.CTkLabel(bg_cus, text="自定义底色", font=("Microsoft YaHei", 10),
-                     text_color=TEXT_SUB).pack(side="left")
-        bg_hex = ctk.CTkEntry(bg_cus, width=110, height=28, corner_radius=8,
-                              font=("Consolas", 11), placeholder_text="#RRGGBB")
-        bg_hex.pack(side="left", padx=6)
-        bg_hex.insert(0, cur_main)
-
-        def apply_custom_bg():
-            v = bg_hex.get().strip()
-            if not (v.startswith("#") and len(v) in (4, 7)):
-                self._log("底色格式要像 #12141A")
-                return
-            v = v.upper()
-            # 自动派生其余三层
-            apply_bg(f"自定义 {v}", (v, _mix(v, 0.10), _mix(v, -0.30),
-                                     _mix(v, 0.22), _mix(v, 0.32)))
-
-        ctk.CTkButton(bg_cus, text="应用", width=64, height=28, corner_radius=8,
-                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                      font=("Microsoft YaHei", 10),
-                      command=apply_custom_bg).pack(side="left")
-        tip(bg_hex, "建议用深色（#101010 ~ #2A2A2A）\n"
-                    "太亮会和白色文字撞色")
 
         # ---- 直链高速下载 ----
         dl_link_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
