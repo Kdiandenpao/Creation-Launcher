@@ -586,6 +586,22 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             except Exception:
                 pass
 
+    def _refresh_check_colors(self, bg_hex):
+        """根据所选背景亮度，切换所有色块勾的深浅（实时）"""
+        try:
+            h = (bg_hex or "#0D0F14").lstrip("#")
+            r, g, b = (int(h[i:i+2], 16) for i in (0, 2, 4))
+            light_bg = (0.299*r + 0.587*g + 0.114*b) / 255 > 0.6
+        except Exception:
+            light_bg = False
+        pick = "#111418" if light_bg else "#FFFFFF"
+        for lst in (getattr(self, "_sw_btns", []), getattr(self, "_bg_btns", [])):
+            for btn, _val in lst:
+                try:
+                    btn.configure(text_color=pick)
+                except Exception:
+                    pass
+
     def _restart_app(self):
         """保存后重启自己（用于主题色生效）"""
         try:
@@ -6460,7 +6476,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         sw_row = ctk.CTkFrame(theme_box, fg_color="transparent")
         sw_row.pack(fill="x", padx=16, pady=(0, 8))
-        _sw_btns = []
+        self._sw_btns = []
+        _sw_btns = self._sw_btns
         _ring = ("#FFFFFF" if (BG_MAIN or "#0D0F14").upper() < "#888888"
                  else "#111418")
 
@@ -6509,6 +6526,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
         # ---- 背景底色 ----
         bg_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
         bg_box.pack(fill="x", padx=20, pady=(2, 8))
+        try:
+            self.after(50, lambda: self._refresh_check_colors(
+                (self.cfg.get("bg") or {}).get("main") or BG_MAIN))
+        except Exception:
+            pass
         ctk.CTkLabel(bg_box, text="个性化 · 背景底色", anchor="w",
                      font=("Microsoft YaHei", 13, "bold"),
                      text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
@@ -6521,7 +6543,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         bg_sw_row = ctk.CTkFrame(bg_box, fg_color="transparent")
         bg_sw_row.pack(fill="x", padx=16, pady=(0, 8))
-        _bg_btns = []
+        self._bg_btns = []
+        _bg_btns = self._bg_btns
         _ring2 = ("#FFFFFF" if (BG_MAIN or "#0D0F14").upper() < "#888888"
                   else "#111418")
 
@@ -6535,6 +6558,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                     btn.configure(text=("✓" if val.upper() == main.upper() else ""))
                 except Exception:
                     pass
+            self._refresh_check_colors(colors[0])
             self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
 
         for name, colors in BG_PRESETS.items():
