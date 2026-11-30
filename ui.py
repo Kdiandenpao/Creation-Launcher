@@ -6438,7 +6438,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         # ---- 个性化：主题色 ----
         theme_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
-        theme_box.pack(fill="x", padx=20, pady=(0, 8))
+        theme_box.pack(fill="x", padx=20, pady=(0, 2))
         ctk.CTkLabel(theme_box, text="个性化 · 主题颜色", anchor="w",
                      font=("Microsoft YaHei", 13, "bold"),
                      text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
@@ -6775,7 +6775,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         # ---- 背景底色 ----
         bg_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
-        bg_box.pack(fill="x", padx=20, pady=(0, 8))
+        bg_box.pack(fill="x", padx=20, pady=(2, 8))
         ctk.CTkLabel(bg_box, text="个性化 · 背景底色", anchor="w",
                      font=("Microsoft YaHei", 13, "bold"),
                      text_color=TEXT_STRONG).pack(fill="x", padx=16, pady=(12, 2))
