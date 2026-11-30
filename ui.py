@@ -6460,6 +6460,17 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         sw_row = ctk.CTkFrame(theme_box, fg_color="transparent")
         sw_row.pack(fill="x", padx=16, pady=(0, 8))
+        _sw_btns = []
+        _ring = ("#FFFFFF" if (BG_MAIN or "#0D0F14").upper() < "#888888"
+                 else "#111418")
+
+        def _move_ring(buttons, picked):
+            for btn, val in buttons:
+                try:
+                    on = (val.upper() == picked.upper())
+                    btn.configure(border_width=3 if on else 0, border_color=_ring)
+                except Exception:
+                    pass
 
         def apply_accent(color):
             color = color.strip()
@@ -6468,8 +6479,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 return
             self.cfg["accent"] = color.upper()
             save_cfg(self.cfg)
+            _move_ring(_sw_btns, color)
             self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
-            messagebox.showinfo("已保存", f"主题色已设为 {color.upper()}\n请重启启动器后生效。")
 
         for name, hexv in PRESETS:
             cell = ctk.CTkFrame(sw_row, fg_color="transparent")
@@ -6511,14 +6522,22 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
 
         bg_sw_row = ctk.CTkFrame(bg_box, fg_color="transparent")
         bg_sw_row.pack(fill="x", padx=16, pady=(0, 8))
+        _bg_btns = []
+        _ring2 = ("#FFFFFF" if (BG_MAIN or "#0D0F14").upper() < "#888888"
+                  else "#111418")
 
         def apply_bg(name, colors):
             main, card, inp, btn, hover = colors
             self.cfg["bg"] = {"main": main, "card": card, "input": inp,
                               "btn": btn, "btn_hover": hover, "preset": name}
             save_cfg(self.cfg)
+            for btn, val in _bg_btns:
+                try:
+                    btn.configure(border_width=3 if val.upper() == main.upper() else 0,
+                                  border_color=_ring2)
+                except Exception:
+                    pass
             self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
-            messagebox.showinfo("已保存", f"背景底色已设为「{name}」\n请重启启动器后生效。")
 
         for name, colors in BG_PRESETS.items():
             cell = ctk.CTkFrame(bg_sw_row, fg_color="transparent")
@@ -6529,6 +6548,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               border_color="#FFFFFF",
                               command=lambda n=name, c=colors: apply_bg(n, c))
             b.pack()
+            _bg_btns.append((b, colors[0]))
             tip(b, f"{name}  底色 {colors[0]}")
 
         # 自定义底色
