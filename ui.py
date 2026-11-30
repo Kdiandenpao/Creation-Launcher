@@ -6468,10 +6468,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 return
             self.cfg["accent"] = color.upper()
             save_cfg(self.cfg)
-            if messagebox.askyesno("已保存",
-                                   f"主题色已设为 {color.upper()}\n\n"
-                                   "重启启动器后完全生效，现在重启吗？"):
-                self._restart_app()
+            self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
 
         for name, hexv in PRESETS:
             cell = ctk.CTkFrame(sw_row, fg_color="transparent")
@@ -6797,9 +6794,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self.cfg["bg"] = {"main": main, "card": card, "input": inp,
                               "btn": btn, "btn_hover": hover, "preset": name}
             save_cfg(self.cfg)
-            if messagebox.askyesno("已保存",
-                                   f"背景已设为「{name}」\n\n现在重启生效吗？"):
-                self._restart_app()
+            self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
 
         for name, colors in BG_PRESETS.items():
             cell = ctk.CTkFrame(bg_sw_row, fg_color="transparent")
