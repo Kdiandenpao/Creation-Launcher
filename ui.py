@@ -6468,7 +6468,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             for btn, val in buttons:
                 try:
                     on = (val.upper() == picked.upper())
-                    btn.configure(fg_color=(_ring if on else BG_CARD))
+                    btn.configure(text=("✓" if on else ""))
                 except Exception:
                     pass
 
@@ -6483,14 +6483,13 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
 
         for name, hexv in PRESETS:
-            cell = ctk.CTkFrame(sw_row, corner_radius=20,
-                                fg_color=(_ring if hexv.upper() == cur else BG_CARD))
-            cell.pack(side="left", padx=4)
-            b = ctk.CTkButton(cell, text="", width=30, height=30, corner_radius=15,
+            b = ctk.CTkButton(sw_row, text=("✓" if hexv.upper() == cur else ""),
+                              width=36, height=36, corner_radius=18,
                               fg_color=hexv, hover_color=hexv, border_width=0,
+                              text_color="#FFFFFF", font=("Microsoft YaHei", 14, "bold"),
                               command=lambda c=hexv: apply_accent(c))
-            b.pack(padx=3, pady=3)
-            _sw_btns.append((cell, hexv))
+            b.pack(side="left", padx=4)
+            _sw_btns.append((b, hexv))
             tip(b, f"{name}  {hexv}")
 
         cus_row = ctk.CTkFrame(theme_box, fg_color="transparent")
@@ -6533,20 +6532,20 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             save_cfg(self.cfg)
             for btn, val in _bg_btns:
                 try:
-                    btn.configure(fg_color=(_ring2 if val.upper() == main.upper() else BG_CARD))
+                    btn.configure(text=("✓" if val.upper() == main.upper() else ""))
                 except Exception:
                     pass
             self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
 
         for name, colors in BG_PRESETS.items():
-            cell = ctk.CTkFrame(bg_sw_row, corner_radius=10,
-                                fg_color=(_ring2 if colors[0].upper() == cur_main else BG_CARD))
-            cell.pack(side="left", padx=4)
-            b = ctk.CTkButton(cell, text="", width=30, height=30, corner_radius=8,
+            b = ctk.CTkButton(bg_sw_row, text=("✓" if colors[0].upper() == cur_main else ""),
+                              width=36, height=36, corner_radius=8,
                               fg_color=colors[0], hover_color=colors[0], border_width=0,
+                              text_color="#111418" if colors[0].upper().startswith(("#F","#E")) else "#FFFFFF",
+                              font=("Microsoft YaHei", 14, "bold"),
                               command=lambda n=name, c=colors: apply_bg(n, c))
-            b.pack(padx=3, pady=3)
-            _bg_btns.append((cell, colors[0]))
+            b.pack(side="left", padx=4)
+            _bg_btns.append((b, colors[0]))
             tip(b, f"{name}  底色 {colors[0]}")
 
         # 自定义底色
