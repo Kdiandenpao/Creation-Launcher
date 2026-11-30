@@ -6468,7 +6468,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             for btn, val in buttons:
                 try:
                     on = (val.upper() == picked.upper())
-                    btn.configure(border_width=3 if on else 0, border_color=_ring)
+                    btn.configure(border_width=3, border_color=(_ring if on else BG_CARD))
                 except Exception:
                     pass
 
@@ -6487,10 +6487,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             cell.pack(side="left", padx=4)
             b = ctk.CTkButton(cell, text="", width=34, height=34, corner_radius=17,
                               fg_color=hexv, hover_color=hexv,
-                              border_width=3 if hexv.upper() == cur else 0,
-                              border_color="#FFFFFF",
+                              border_width=3,
+                              border_color=(_ring if hexv.upper() == cur else BG_CARD),
                               command=lambda c=hexv: apply_accent(c))
             b.pack()
+            _sw_btns.append((b, hexv))
             tip(b, f"{name}  {hexv}")
 
         cus_row = ctk.CTkFrame(theme_box, fg_color="transparent")
@@ -6533,8 +6534,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             save_cfg(self.cfg)
             for btn, val in _bg_btns:
                 try:
-                    btn.configure(border_width=3 if val.upper() == main.upper() else 0,
-                                  border_color=_ring2)
+                    btn.configure(border_width=3,
+                                  border_color=(_ring2 if val.upper() == main.upper() else BG_CARD))
                 except Exception:
                     pass
             self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
