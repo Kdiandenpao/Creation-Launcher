@@ -3193,7 +3193,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
     def _build_board_tab(self):
         p = self.tab_board
         top = ctk.CTkFrame(p, fg_color="transparent")
-        top.pack(fill="x", pady=(0, 6))
+        top.pack(fill="x", pady=(0, 4))
+        top2 = ctk.CTkFrame(p, fg_color="transparent")
+        top2.pack(fill="x", pady=(0, 6))
         ctk.CTkLabel(top, text="玩家讨论区（公共，无需注册）", anchor="w",
                      font=("Microsoft YaHei", 13, "bold"),
                      text_color=TEXT_STRONG).pack(side="left")
@@ -3205,28 +3207,28 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                                           text_color="#3FB950")
         self.board_acc_lbl.pack(side="right", padx=8)
         if self._is_author():
-            ctk.CTkButton(top, text="整理今日反馈", width=110, height=28,
+            ctk.CTkButton(top2, text="整理今日反馈", width=110, height=28,
                           corner_radius=8, fg_color="#8A5CF6", hover_color="#7C4DFF",
                           font=("Microsoft YaHei", 10),
-                          command=self._make_feedback_report).pack(side="right", padx=(0, 6))
+                          command=self._make_feedback_report).pack(side="left", padx=(0, 6))
 
         self.board_id_btn = ctk.CTkButton(
-            top, text="身份：正版 ⇄", width=132, height=28, corner_radius=8,
+            top2, text="身份：正版 ⇄", width=132, height=28, corner_radius=8,
             fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
             font=("Microsoft YaHei", 10),
             command=self._toggle_board_identity)
-        self.board_id_btn.pack(side="right", padx=(0, 6))
+        self.board_id_btn.pack(side="left", padx=(0, 6))
 
-        ctk.CTkButton(top, text="注册账号", width=86, height=28, corner_radius=8,
+        ctk.CTkButton(top2, text="注册账号", width=86, height=28, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Microsoft YaHei", 10),
-                      command=self._board_register).pack(side="right")
-        ctk.CTkButton(top, text="登录", width=64, height=28, corner_radius=8,
+                      command=self._board_register).pack(side="left")
+        ctk.CTkButton(top2, text="登录", width=64, height=28, corner_radius=8,
                       fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Microsoft YaHei", 10),
-                      command=self._board_login).pack(side="right", padx=(0, 4))
-        ctk.CTkLabel(top, text="消息保留约 12 小时", font=("Microsoft YaHei", 9),
-                     text_color=TEXT_FAINT).pack(side="right", padx=8)
+                      command=self._board_login).pack(side="left", padx=(0, 4))
+        ctk.CTkLabel(top2, text="消息保留约 12 小时", font=("Microsoft YaHei", 9),
+                     text_color=TEXT_FAINT).pack(side="right")
 
         self._refresh_board_identity_label()
 
