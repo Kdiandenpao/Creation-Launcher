@@ -6505,7 +6505,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               fg_color=hexv, hover_color=hexv, border_width=0,
                               text_color="#FFFFFF", font=("Microsoft YaHei", 14, "bold"),
                               command=lambda c=hexv: apply_accent(c))
-            b.pack(side="left", padx=4)
+            _i = len(_sw_btns)
+            b.grid(row=_i // 6, column=_i % 6, padx=4, pady=4)
             _sw_btns.append((b, hexv))
             tip(b, f"{name}  {hexv}")
 
@@ -6568,7 +6569,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                               text_color="#111418" if colors[0].upper().startswith(("#F","#E")) else "#FFFFFF",
                               font=("Microsoft YaHei", 14, "bold"),
                               command=lambda n=name, c=colors: apply_bg(n, c))
-            b.pack(side="left", padx=4)
+            _j = len(_bg_btns)
+            b.grid(row=_j // 6, column=_j % 6, padx=4, pady=4)
             _bg_btns.append((b, colors[0]))
             tip(b, f"{name}  底色 {colors[0]}")
 
