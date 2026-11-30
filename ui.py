@@ -6483,15 +6483,15 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
 
         for name, hexv in PRESETS:
-            cell = ctk.CTkFrame(sw_row, fg_color="transparent")
+            cell = ctk.CTkFrame(sw_row, fg_color=BG_CARD, corner_radius=20,
+                                border_width=3,
+                                border_color=(_ring if hexv.upper() == cur else BG_CARD))
             cell.pack(side="left", padx=4)
-            b = ctk.CTkButton(cell, text="", width=34, height=34, corner_radius=17,
-                              fg_color=hexv, hover_color=hexv,
-                              border_width=3,
-                              border_color=(_ring if hexv.upper() == cur else BG_CARD),
+            b = ctk.CTkButton(cell, text="", width=32, height=32, corner_radius=16,
+                              fg_color=hexv, hover_color=hexv, border_width=0,
                               command=lambda c=hexv: apply_accent(c))
-            b.pack()
-            _sw_btns.append((b, hexv))
+            b.pack(padx=1, pady=1)
+            _sw_btns.append((cell, hexv))
             tip(b, f"{name}  {hexv}")
 
         cus_row = ctk.CTkFrame(theme_box, fg_color="transparent")
@@ -6541,15 +6541,15 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._log(f"背景底色已设为「{name}」（重启启动器后生效）")
 
         for name, colors in BG_PRESETS.items():
-            cell = ctk.CTkFrame(bg_sw_row, fg_color="transparent")
+            cell = ctk.CTkFrame(bg_sw_row, fg_color=BG_CARD, corner_radius=10,
+                                border_width=3,
+                                border_color=(_ring2 if colors[0].upper() == cur_main else BG_CARD))
             cell.pack(side="left", padx=4)
-            b = ctk.CTkButton(cell, text="", width=34, height=34, corner_radius=8,
-                              fg_color=colors[0], hover_color=colors[0],
-                              border_width=3 if colors[0].upper() == cur_main else 0,
-                              border_color="#FFFFFF",
+            b = ctk.CTkButton(cell, text="", width=32, height=32, corner_radius=8,
+                              fg_color=colors[0], hover_color=colors[0], border_width=0,
                               command=lambda n=name, c=colors: apply_bg(n, c))
-            b.pack()
-            _bg_btns.append((b, colors[0]))
+            b.pack(padx=1, pady=1)
+            _bg_btns.append((cell, colors[0]))
             tip(b, f"{name}  底色 {colors[0]}")
 
         # 自定义底色
