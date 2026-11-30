@@ -236,6 +236,7 @@ def _apply_light_defaults():
 
 
 def _load_accent():
+    # 旧配置里可能存了颜色名字，这里先归一化
     """启动时从 config.json 读主题色"""
     global ACCENT
     try:
@@ -6463,7 +6464,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                      text_color=TEXT_DIM).pack(fill="x", padx=16, pady=(0, 6))
 
         PRESETS = [
-            ("经典蓝", ACCENT),
+            ("经典蓝", "#4C8DFF"),
             ("夜紫", "#8A5CF6"),
             ("森林绿", "#3FB950"),
             ("暖橙", "#F0883E"),
@@ -6499,6 +6500,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             _move_ring(_sw_btns, color)
             self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
 
+        _seen = set()
+        PRESETS = [x for x in PRESETS if not (x[1].upper() in _seen or _seen.add(x[1].upper()))]
         for name, hexv in PRESETS:
             b = ctk.CTkButton(sw_row, text=("✓" if hexv.upper() == (cur or "").upper() else ""),
                               width=36, height=36, corner_radius=18,
