@@ -141,24 +141,7 @@ def _child_cmd(arg):
     script = {"--login": "login_window.py", "--browser": "browser_window.py"}[arg]
     return [str(_child_python()), str(Path(__file__).with_name(script))]
 ACCENT = "#4C8DFF"
-ACCENT_PRESETS = {"蓝": "#4C8DFF", "绿": "#3FB950", "紫": "#8A5CF6",
-                  "橙": "#F0883E", "红": "#E5484D", "青": "#22D3EE"}
 
-# ---- 启动时立刻应用配色（保证重启一定生效）----
-try:
-    import json as _j, os as _o
-    _boot_theme = _j.load(open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "config.json"),
-                               encoding="utf-8"))
-    if _boot_theme.get("light"):
-        BG_MAIN = "#F2F4F7"; BG_CARD = "#FFFFFF"; BG_INPUT = "#E9EDF2"
-        BG_BTN = "#DDE3EA"; BG_BTN_HOVER = "#CBD3DD"
-        TEXT_MAIN = "#1F2328"; TEXT_STRONG = "#111418"
-        TEXT_SUB = "#4B5563"; TEXT_DIM = "#6B7280"; TEXT_FAINT = "#9AA3AF"
-    _acc = _boot_theme.get("accent")
-    if _acc in ACCENT_PRESETS:
-        ACCENT = ACCENT_PRESETS[_acc]; ACCENT_HOVER = ACCENT
-except Exception:
-    pass
 
 # 背景调色板（默认深色）
 BG_MAIN = "#0D0F14"     # 窗口底
@@ -454,28 +437,6 @@ def tip(widget, text):
     Tooltip(widget, text)
     return widget
 
-def _apply_palette(cfg):
-    """按配置切换深/浅色底与文字色（重启后生效）"""
-    global BG_MAIN, BG_CARD, BG_INPUT, BG_BTN, BG_BTN_HOVER, TEXT_MAIN, TEXT_STRONG, TEXT_SUB, TEXT_DIM, TEXT_FAINT
-    if not (cfg or {}).get("light"):
-        return
-    BG_MAIN = "#F2F4F7"; BG_CARD = "#FFFFFF"; BG_INPUT = "#E9EDF2"
-    BG_BTN = "#DDE3EA"; BG_BTN_HOVER = "#CBD3DD"
-    TEXT_MAIN = "#1F2328"; TEXT_STRONG = "#111418"
-    TEXT_SUB = "#4B5563"; TEXT_DIM = "#6B7280"; TEXT_FAINT = "#9AA3AF"
-
-
-def _apply_accent(cfg):
-    """按配置覆盖全局主题色（重启生效）"""
-    global ACCENT, ACCENT_HOVER
-    name = (cfg or {}).get("accent") or "蓝"
-    col = ACCENT_PRESETS.get(name)
-    if not col:
-        return
-    ACCENT = col
-    ACCENT_HOVER = col
-
-
 class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
     def __init__(self):
         super().__init__()
@@ -486,8 +447,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             except Exception:
                 self.TkdndVersion = None
         self.cfg = load_cfg()
-        _apply_palette(self.cfg)
-        _apply_accent(self.cfg)
         self.selected = None
         self.proc = None
         self.q = queue.Queue()
@@ -1066,129 +1025,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             os._exit(0)
         except Exception:
             pass
-
-    def _onboarding(self):
-        """首次启动向导：介绍 → 主题 → 账号 → 启动（可跳过）"""
-        if self.cfg.get("onboarded"):
-            return
-        win = ctk.CTkToplevel(self)
-        win.title("欢迎使用 CL 创造启动器")
-        win.geometry("620x460")
-        win.configure(fg_color=BG_MAIN)
-        win.transient(self)
-        box = ctk.CTkFrame(win, fg_color=BG_CARD, corner_radius=12)
-        box.pack(fill="both", expand=True, padx=18, pady=18)
-        title = ctk.CTkLabel(box, text="", font=("Microsoft YaHei", 18, "bold"),
-                             text_color=TEXT_STRONG)
-        title.pack(pady=(18, 6))
-        body = ctk.CTkLabel(box, text="", font=("Microsoft YaHei", 11),
-                            text_color=TEXT_SUB, justify="left", wraplength=540)
-        body.pack(padx=24)
-        row = ctk.CTkFrame(box, fg_color="transparent")
-        row.pack(side="bottom", fill="x", padx=20, pady=16)
-
-        state = {"step": 0}
-
-        def finish(skip=False):
-            self.cfg["onboarded"] = True
-            save_cfg(self.cfg)
-            win.destroy()
-            if skip:
-                self._log("已跳过新手教程")
-
-        ctk.CTkButton(row, text="跳过教程", width=96, height=30, corner_radius=8,
-                      fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                      font=("Microsoft YaHei", 10),
-                      command=lambda: finish(True)).pack(side="left")
-
-        def next_btn(text, cmd):
-            ctk.CTkButton(row, text=text, width=110, height=32, corner_radius=8,
-                          fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                          font=("Microsoft YaHei", 11, "bold"),
-                          command=cmd).pack(side="right")
-
-        steps = [
-            ("欢迎使用 CL 创造启动器",
-             "这是一个免费的 Minecraft Java 版启动器。\n\n"
-             "接下来用 3 步带你上手：了解页面 → 选主题 → 创建账号。\n"
-             "随时可以点左下角「跳过教程」。"),
-            ("主要页面",
-             "启动：选版本、配内存、进游戏\n"
-             "模组：管理已装模组（支持中文翻译）\n"
-             "下载：版本 / 模组 / 资源包 / 光影 / 整合包 / 插件\n"
-             "开服：一键开 Paper/原版/Fabric 服，带面板\n"
-             "联机：陶瓦联机，房间码和 HMCL/PCL 互通\n"
-             "在线讨论：发帖、看别人配置"),
-            ("选择界面配色",
-             "默认是深灰（推荐）。也可以换成浅色，重启后生效。"),
-            ("创建账号",
-             "任选一种：\n"
-             "· 离线登录：随便填个玩家名就能玩\n"
-             "· 微软登录：正版账号，用链接登录（手机也能登）\n"
-             "· 第三方登录：LittleSkin 等，拖入账号文件"),
-            ("准备完成",
-             "配置已保存。点「启动游戏」开始玩吧！\n\n"
-             "以后想改设置，点右上角「设置」。"),
-        ]
-
-        def render():
-            i = state["step"]
-            head, txt = steps[i]
-            title.configure(text=head)
-            body.configure(text=txt)
-            for w in row.winfo_children():
-                if isinstance(w, ctk.CTkButton) and w.cget("text") != "跳过教程":
-                    w.destroy()
-            if i == 2:
-                for w in getattr(self, "_wiz_crow", [None])[:0]:
-                    pass
-                try:
-                    if getattr(self, "_wiz_crow_frame", None) is not None:
-                        self._wiz_crow_frame.destroy()
-                except Exception:
-                    pass
-                ctk.CTkButton(row, text="深灰（默认）", width=120, height=32, corner_radius=8,
-                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("light", False), save_cfg(self.cfg),
-                                               messagebox.askyesno("应用主题", "现在重启启动器让配色生效吗？") and self._apply_theme_now(), render())
-                              ).pack(side="right", padx=4)
-                ctk.CTkButton(row, text="浅色", width=90, height=32, corner_radius=8,
-                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("light", True), save_cfg(self.cfg),
-                                               messagebox.askyesno("应用主题", "现在重启启动器让配色生效吗？") and self._apply_theme_now(), render())
-                              ).pack(side="right", padx=4)
-            elif i == 3:
-                ctk.CTkButton(row, text="离线登录", width=100, height=32, corner_radius=8,
-                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("acc_mode", "offline"), save_cfg(self.cfg), self._log("已选择离线登录"), render())
-                              ).pack(side="right", padx=4)
-                ctk.CTkButton(row, text="微软登录", width=100, height=32, corner_radius=8,
-                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("acc_mode", "msa"), save_cfg(self.cfg),
-                                               self._ms_login() if hasattr(self, "_ms_login") else None)
-                              ).pack(side="right", padx=4)
-                ctk.CTkButton(row, text="第三方", width=90, height=32, corner_radius=8,
-                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (self.cfg.__setitem__("acc_mode", "3rd"), save_cfg(self.cfg),
-                                               self._open_3rd_login() if hasattr(self, "_open_3rd_login") else None)
-                              ).pack(side="right", padx=4)
-            elif i == len(steps) - 1:
-                next_btn("启动游戏", lambda: (finish(), self._launch() if hasattr(self, "_launch") else None))
-            else:
-                next_btn("下一步", lambda: (state.__setitem__("step", min(i + 1, len(steps) - 1)), render()))
-            if i > 0:
-                ctk.CTkButton(row, text="上一步", width=90, height=30, corner_radius=8,
-                              fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
-                              font=("Microsoft YaHei", 10),
-                              command=lambda: (state.__setitem__("step", i - 1), render())
-                              ).pack(side="right", padx=8)
-
-        render()
 
     def _play_splash(self):
         """启动动画（splash.py：代码绘制 + 淡入淡出）"""
@@ -6722,48 +6558,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._log(f"微软登录方式：{v}")
         msv_seg.configure(command=_save_msv)
         msv_seg.pack(fill="x", padx=16, pady=(0, 10))
-
-        ctk.CTkLabel(ui_box, text="背景配色", anchor="w",
-                     font=("Microsoft YaHei", 11), text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(8, 2))
-        _bgh = ctk.StringVar(value=("浅色" if self.cfg.get("light") else "深灰"))
-        bg_seg = ctk.CTkSegmentedButton(ui_box, values=["深灰", "浅色"], variable=_bgh,
-                                        height=30, font=("Microsoft YaHei", 10),
-                                        selected_color=ACCENT, selected_hover_color=ACCENT_HOVER)
-
-        def _save_bg(v):
-            self.cfg["light"] = (v == "浅色")
-            save_cfg(self.cfg)
-            # 立刻把常量改回对应色（即使不重启，重开的窗口也是对的）
-            global BG_MAIN, BG_CARD, BG_INPUT, BG_BTN, BG_BTN_HOVER, TEXT_MAIN, TEXT_STRONG, TEXT_SUB, TEXT_DIM, TEXT_FAINT
-            if self.cfg["light"]:
-                BG_MAIN, BG_CARD, BG_INPUT = "#F2F4F7", "#FFFFFF", "#E9EDF2"
-                BG_BTN, BG_BTN_HOVER = "#DDE3EA", "#CBD3DD"
-                TEXT_MAIN, TEXT_STRONG = "#1F2328", "#111418"
-                TEXT_SUB, TEXT_DIM, TEXT_FAINT = "#4B5563", "#6B7280", "#9AA3AF"
-            else:
-                BG_MAIN, BG_CARD, BG_INPUT = "#0D0F14", "#181B23", "#12141A"
-                BG_BTN, BG_BTN_HOVER = "#232838", "#2E3448"
-                TEXT_MAIN, TEXT_STRONG = "#E6E8EC", "#F3F4F6"
-                TEXT_SUB, TEXT_DIM, TEXT_FAINT = "#A3AAB8", "#6B7280", "#4B5563"
-            if messagebox.askyesno("应用配色", f"切换到「{v}」并重启启动器？"):
-                self._apply_theme_now()
-        bg_seg.configure(command=_save_bg)
-        bg_seg.pack(fill="x", padx=16, pady=(0, 8))
-
-        ctk.CTkLabel(ui_box, text="按键主题色", anchor="w",
-                     font=("Microsoft YaHei", 11), text_color=TEXT_SUB).pack(fill="x", padx=16, pady=(2, 2))
-        acc_row = ctk.CTkFrame(ui_box, fg_color="transparent")
-        acc_row.pack(fill="x", padx=16, pady=(0, 10))
-        for cname, cval in ACCENT_PRESETS.items():
-            ctk.CTkButton(acc_row, text=cname, width=52, height=28, corner_radius=14,
-                          fg_color=cval, hover_color=cval,
-                          font=("Microsoft YaHei", 9),
-                          command=lambda n=cname: (self.cfg.__setitem__("accent", n),
-                                                   save_cfg(self.cfg),
-                                                   messagebox.askyesno("应用主题色", f"切换到「{n}」并重启？")
-                                                   and self._apply_theme_now())
-                          ).pack(side="left", padx=3)
-
 
         # ---- 关于 / 支持作者 ----
         about_box = ctk.CTkFrame(body, corner_radius=12, fg_color=BG_CARD)
