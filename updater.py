@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
 import zipfile
 from pathlib import Path
 
@@ -65,3 +66,43 @@ def download_update(url: str, log=print, progress=None) -> Path:
     if not ok or not tmp.exists():
         raise RuntimeError("下载失败")
     return tmp
+
+
+def backup_current(log=print):
+    """更新前备份当前 exe，供回滚使用"""
+    try:
+        app_dir = Path(apppaths.app_dir())
+        exe = app_dir / "CL-创造启动器.exe"
+        if getattr(sys, "frozen", False):
+            src = Path(sys.executable)
+        else:
+            src = exe if exe.exists() else None
+        if src and src.exists():
+            bak = app_dir / "CL-创造启动器.prev.exe"
+            shutil.copy2(src, bak)
+            log(f"已备份当前版本：{bak.name}")
+            return bak
+    except Exception as e:
+        log(f"备份失败：{e}")
+    return None
+
+
+def rollback(log=print) -> bool:
+    """回滚到上一个版本并重启"""
+    app_dir = Path(apppaths.app_dir())
+    bak = app_dir / "CL-创造启动器.prev.exe"
+    if not bak.exists():
+        log("没有可回滚的备份")
+        return False
+    exe = app_dir / "CL-创造启动器.exe"
+    # 用批处理：等当前进程退出 → 覆盖 → 启动
+    bat = Path(tempfile.mkdtemp(prefix="cl_rb_")) / "rollback.bat"
+    bat.write_text("\r\n".join([
+        "@echo off", "chcp 65001 >nul", "timeout /t 2 /nobreak >nul",
+        f'copy /y "{bak}" "{exe}" >nul',
+        f'start "" "{exe}"',
+    ]), encoding="utf-8")
+    subprocess.Popen(["cmd", "/c", str(bat)], close_fds=True,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    log("正在回滚…")
+    return True

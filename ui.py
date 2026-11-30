@@ -568,6 +568,24 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 pass
         threading.Thread(target=work, daemon=True).start()
 
+    def _rollback_update(self):
+        """回滚到更新前的版本"""
+        try:
+            import updater
+        except Exception as e:
+            messagebox.showerror("回滚失败", str(e))
+            return
+        if not (apppaths.app_dir() / "CL-创造启动器.prev.exe").exists():
+            messagebox.showinfo("没有备份", "还没有可回滚的版本。\n安装更新后会自动备份上一版。")
+            return
+        if not messagebox.askyesno("回滚版本", "回滚到更新前的版本？\n启动器会重启。"):
+            return
+        if updater.rollback(log=lambda m: self._log(m)):
+            try:
+                os._exit(0)
+            except Exception:
+                pass
+
     def _restart_app(self):
         """保存后重启自己（用于主题色生效）"""
         try:
@@ -926,6 +944,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                 messagebox.showinfo("提示", "没有提供下载地址", parent=win)
                 return
             import updater
+            try:
+                updater.backup_current(log=lambda m: self._log(m))
+            except Exception:
+                pass
             if not updater.is_zip(url):
                 try:
                     import webbrowser
@@ -6576,6 +6598,10 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
                       font=("Microsoft YaHei", 11, "bold"),
                       command=lambda: self._open_url("https://ifdian.net/a/Rs-Saler")
                       ).pack(side="left")
+        ctk.CTkButton(ab_row, text="回滚上一个版本", width=130, height=30,
+                      corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
+                      font=("Microsoft YaHei", 10),
+                      command=self._rollback_update).pack(side="left", padx=8)
         ctk.CTkButton(ab_row, text="开源仓库", width=110, height=30,
                       corner_radius=8, fg_color=BG_BTN, hover_color=BG_BTN_HOVER,
                       font=("Microsoft YaHei", 11),
