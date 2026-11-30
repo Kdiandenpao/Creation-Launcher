@@ -6500,7 +6500,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper if _HAS_DND else object):
             self._log(f"主题色已设为 {color.upper()}（重启启动器后生效）")
 
         for name, hexv in PRESETS:
-            b = ctk.CTkButton(sw_row, text=("✓" if hexv.upper() == cur else ""),
+            b = ctk.CTkButton(sw_row, text=("✓" if hexv.upper() == (cur or "").upper() else ""),
                               width=36, height=36, corner_radius=18,
                               fg_color=hexv, hover_color=hexv, border_width=0,
                               text_color="#FFFFFF", font=("Microsoft YaHei", 14, "bold"),
