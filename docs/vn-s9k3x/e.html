@@ -149,8 +149,8 @@ document.addEventListener('DOMContentLoaded', function(){
   <p>1. 点蓝色大按钮加一句 → 2. 打字 → 3. 想加图片就点「配图片」→ 4. 最后点「做完了发给我」</p>
   <div class="actions">
     <button onclick="exportForDev()">✅ 做完，发给写代码的</button>
-    <button onclick="saveProject()">💾 存一份</button>
-    <button onclick="loadProject()">📂 打开</button>
+    <button onclick="saveProject()">💾 保存到手机</button>
+    <button onclick="loadProject()">📂 从手机读取</button>
   </div>
 </div>
 
@@ -173,6 +173,16 @@ document.addEventListener('DOMContentLoaded', function(){
     </div>
   </div>
 
+  <div class="step" style="background:#eef4ff">
+    <h2>💡 关于保存</h2>
+    <div class="tip" style="margin:0">
+      · 边写边自动保存在浏览器里，关掉页面也不丢<br>
+      · 点「💾 保存到手机」→ 文件会存到手机「下载/Downloads」文件夹<br>
+      · 下次点「📂 从手机读取」→ 在文件列表里选那个 .json 文件<br>
+      · 换手机/换浏览器时，用这个文件搬过去
+    </div>
+  </div>
+
   <div id="list"></div>
 
   <div class="step">
@@ -185,7 +195,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <div class="bottom">
   <button class="big" onclick="exportForDev()">✅ 做完了，发给写代码的</button>
   <button onclick="saveProject()">💾 保存</button>
-  <button onclick="loadProject()">📂 打开</button>
+  <button onclick="loadProject()">📂 从手机读取</button>
 </div>
 
 <div id="previewLayer">
