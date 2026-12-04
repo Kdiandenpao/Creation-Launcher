@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <input type="file" id="fJson" accept=".json" style="display:none">
 
 <script>
-let story = { author:"", title: "", lines: [] };   // {name, text, bg, cg, choicesText}
+let story = window.story = { author:"", title: "", lines: [] };   // {name, text, bg, cg, choicesText}
 let images = {};
 let imgIndex = -1;
 let imgMode = 'bg';
@@ -518,5 +518,43 @@ function download(name, text){
 restore();
 render();
 </script>
+
+/* ===== 自动提醒保存到手机（浏览器不允许静默写文件） ===== */
+(function(){
+  const BANNER_ID = 'clAutoSaveTip';
+  let lastSave = Date.now();
+  let warned = false;
+
+  function ensureBanner(){
+    let el = document.getElementById(BANNER_ID);
+    if(el) return el;
+    el = document.createElement('div');
+    el.id = BANNER_ID;
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:9998;' +
+      'background:#fff3cd;color:#7a5b00;border:1px solid #ffe08a;border-radius:10px;padding:10px 14px;' +
+      'font-size:14px;display:none;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.1)';
+    el.innerHTML = '<span>内容已自动存在浏览器，建议保存到手机防丢</span>' +
+      '<button id="clAutoSaveBtn" style="background:#f0a500;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:14px">立即保存</button>' +
+      '<button id="clAutoClose" style="background:none;border:none;color:#7a5b00;font-size:16px;cursor:pointer">✕</button>';
+    document.body.appendChild(el);
+    setTimeout(()=>{
+      const b = document.getElementById('clAutoSaveBtn');
+      if(b) b.onclick = ()=>{ try{ saveProject(); }catch(e){} el.style.display='none'; };
+      const c = document.getElementById('clAutoClose');
+      if(c) c.onclick = ()=>{ el.style.display='none'; warned = true; };
+    }, 50);
+    return el;
+  }
+
+  // 每 3 分钟提醒一次（有内容才提醒）
+  setInterval(()=>{
+    if(warned) return;
+    if(window.story && window.story.lines && window.story.lines.length === 0) return;
+    if(Date.now() - lastSave < 3*60*1000) return;
+    const el = ensureBanner();
+    el.style.display = 'flex';
+  }, 60*1000);
+})();
+
 </body>
 </html>
