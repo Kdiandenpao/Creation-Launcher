@@ -86,7 +86,84 @@ document.addEventListener('DOMContentLoaded', function(){
     return 0;
   }
 
-  function render(){
+  
+/* ===== 人物（立绘）管理 ===== */
+let charImgIndex = -1;
+
+function addChar(){
+  const name = prompt('角色名字（例如：林夏）');
+  if(!name) return;
+  if(!story.characters) story.characters = [];
+  if(story.characters.some(c=>c.name === name)){ alert('已经有这个角色了'); return; }
+  story.characters.push({ name: name, img: "" });
+  saveAuto(); render();
+  charImgIndex = story.characters.length - 1;
+  alert('已添加「' + name + '」，现在请选择它的立绘图片');
+  $('fCharImg').click();
+}
+
+function pickCharImg(i){
+  charImgIndex = i;
+  $('fCharImg').click();
+}
+
+function delChar(i){
+  if(!confirm('删除角色「' + story.characters[i].name + '」？')) return;
+  story.characters.splice(i,1);
+  saveAuto(); render();
+}
+
+$('fCharImg').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    if(charImgIndex >= 0 && story.characters[charImgIndex]){
+      story.characters[charImgIndex].img = r.result;
+    }
+    saveAuto(); render();
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+};
+
+function renderChars(){
+  const box = $('charList');
+  if(!box) return;
+  box.innerHTML = '';
+  const chars = story.characters || [];
+  if(!chars.length){
+    box.innerHTML = '<div class="note">还没有角色。点上面的蓝色按钮添加。</div>';
+    return;
+  }
+  chars.forEach((c,i)=>{
+    const row = document.createElement('div');
+    row.className = 'linecard';
+    row.style.marginBottom = '8px';
+    row.innerHTML =
+      '<div class="head"><span class="no">' + c.name + '</span>' +
+      '<span class="who">' + (c.img ? '已上传立绘' : '还没有立绘') + '</span></div>';
+    const ops = document.createElement('div');
+    ops.className = 'row';
+    const b1 = document.createElement('button');
+    b1.textContent = c.img ? '🖼 换立绘' : '🖼 上传立绘';
+    b1.className = 'green';
+    b1.onclick = ()=>pickCharImg(i);
+    const b2 = document.createElement('button');
+    b2.textContent = '🗑 删除角色';
+    b2.onclick = ()=>delChar(i);
+    ops.append(b1, b2);
+    if(c.img){
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = c.img;
+      ops.appendChild(img);
+    }
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+function render(){
     const wait = blockedMs();
     if(wait > 0){
       const min = Math.ceil(wait/60000);
@@ -155,6 +232,14 @@ document.addEventListener('DOMContentLoaded', function(){
 </div>
 
 <div class="wrap">
+
+  <div class="step">
+    <h2>第 0 步：人物（美术用）</h2>
+    <div class="tip">先在这里加人物：写名字 + 上传立绘图片。之后写对话时直接选人物，立绘会自动出现。</div>
+    <button class="big" onclick="addChar()">➕ 加一个角色</button>
+    <div id="charList" style="margin-top:10px"></div>
+  </div>
+
   <div class="step">
     <h2>第 1 步：你是谁 + 作品名字</h2>
     <div class="tip">作者名字必填（导出时会带上，方便分清楚是谁的作品）</div>
@@ -207,9 +292,10 @@ document.addEventListener('DOMContentLoaded', function(){
 
 <input type="file" id="fImg" accept="image/*" style="display:none">
 <input type="file" id="fJson" accept=".json" style="display:none">
+<input type="file" id="fCharImg" accept="image/*" style="display:none">
 
 <script>
-let story = window.story = { author:"", title: "", lines: [] };   // {name, text, bg, cg, choicesText}
+let story = window.story = { author:"", title: "", lines: [], characters: [] };   // {name, text, bg, cg, choicesText}
 let images = {};
 let imgIndex = -1;
 let imgMode = 'bg';
@@ -225,6 +311,7 @@ function addTwo(){ addLine(); addLine(); }
 function scrollBottom(){ setTimeout(()=>window.scrollTo(0, document.body.scrollHeight), 60); }
 
 function render(){
+  renderChars();
   $('author').value = story.author || "";
   $('title').value = story.title || "";
   const box = $('list');
@@ -333,10 +420,8 @@ $('fImg').onchange = e=>{
   const r = new FileReader();
   r.onload = ()=>{
     if(imgIndex >= 0 && story.lines[imgIndex] !== undefined){
-      if(imgMode === 'cg') story.lines[imgIndex].cg = r.result;
-      else story.lines[imgIndex].bg = r.result;
+      openCrop(imgIndex, imgMode, r.result);
     }
-    saveAuto(); render();
   };
   r.readAsDataURL(f);
   e.target.value = "";
@@ -460,13 +545,20 @@ function exportForDev(){
     title: story.title,
     author: story.author,
     endingName: "结局",
-    credits: [{role:"作者",name:story.author},{role:"美术",name:""},{role:"剧情",name:story.author}],
+    credits: [{role:"作者",name:story.author},{role:"美术",name:story.author},{role:"剧情",name:story.author}],
+    assets: (function(){
+      const a = {};
+      (story.characters||[]).forEach(c=>{ if(c.img) a['spr_'+c.name] = c.img; });
+      return a;
+    })(),
     chapters: [{
       name: "第一章",
       scenes: [{
         bg: "",
         lines: story.lines.map(l=>({
-          name: l.name, text: l.text, sprite: "", cg: "",
+          name: l.name, text: l.text,
+          sprite: ((story.characters||[]).find(c=>c.name===l.name) ? ('spr_'+l.name) : ""),
+          cg: "",
           cgshow: l.cg || "",
           bg: l.bg || "",
           choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=>{
@@ -557,5 +649,90 @@ render();
   }, 60*1000);
 })();
 </script>
+
+<div id="cropModal" style="position:fixed;inset:0;background:rgba(8,10,16,.88);z-index:99997;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:16px">
+  <div style="color:#fff;font-size:16px">调整画面（拖动图片选择显示区域）</div>
+  <div id="cropStage" style="width:min(92vw,760px);aspect-ratio:16/9;background:#000;border:2px solid #4C8DFF;border-radius:12px;overflow:hidden;position:relative;touch-action:none">
+    <div id="cropImg" style="position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat"></div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center">
+    <button id="cropAuto" style="padding:12px 18px;border:none;border-radius:10px;background:#eef2f9;font-size:16px">自动适配</button>
+    <button id="cropOk" style="padding:12px 18px;border:none;border-radius:10px;background:#4C8DFF;color:#fff;font-size:16px">确定</button>
+    <button id="cropCancel" style="padding:12px 18px;border:none;border-radius:10px;background:#eef2f9;font-size:16px">取消</button>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;color:#c9d1e0;font-size:14px">
+    <span>缩放</span>
+    <input id="cropZoom" type="range" min="100" max="300" value="100" style="width:220px">
+  </div>
+</div>
+<script>
+let _crop = { i:-1, mode:'bg', src:'', scale:1, ox:50, oy:50 };
+
+function openCrop(i, mode, dataURL){
+  _crop = { i, mode, src:dataURL, scale:1, ox:50, oy:50 };
+  document.getElementById('cropModal').style.display = 'flex';
+  const img = document.getElementById('cropImg');
+  img.style.backgroundImage = 'url(' + dataURL + ')';
+  applyCropView();
+  document.getElementById('cropZoom').value = 100;
+  bindCropDrag();
+}
+
+function applyCropView(){
+  const img = document.getElementById('cropImg');
+  img.style.backgroundSize = (_crop.scale*100) + '%';
+  img.style.backgroundPosition = _crop.ox + '% ' + _crop.oy + '%';
+}
+
+function bindCropDrag(){
+  const stage = document.getElementById('cropStage');
+  if(stage._bound) return;
+  stage._bound = true;
+  let dragging = false, sx=0, sy=0, ox=0, oy=0;
+  const down = e=>{
+    dragging = true;
+    const p = e.touches ? e.touches[0] : e;
+    sx = p.clientX; sy = p.clientY; ox = _crop.ox; oy = _crop.oy;
+  };
+  const move = e=>{
+    if(!dragging) return;
+    const p = e.touches ? e.touches[0] : e;
+    const rect = stage.getBoundingClientRect();
+    _crop.ox = Math.max(0, Math.min(100, ox - (p.clientX - sx) / rect.width * 100));
+    _crop.oy = Math.max(0, Math.min(100, oy - (p.clientY - sy) / rect.height * 100));
+    applyCropView();
+    e.preventDefault();
+  };
+  const up = ()=>{ dragging = false; };
+  stage.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  stage.addEventListener('touchstart', down, {passive:false});
+  window.addEventListener('touchmove', move, {passive:false});
+  window.addEventListener('touchend', up);
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  const zoom = document.getElementById('cropZoom');
+  if(zoom) zoom.oninput = ()=>{ _crop.scale = Number(zoom.value)/100; applyCropView(); };
+  const auto = document.getElementById('cropAuto');
+  if(auto) auto.onclick = ()=>{ _crop.scale = 1; _crop.ox = 50; _crop.oy = 50;
+    document.getElementById('cropZoom').value = 100; applyCropView(); };
+  const cancel = document.getElementById('cropCancel');
+  if(cancel) cancel.onclick = ()=>{ document.getElementById('cropModal').style.display='none'; };
+  const ok = document.getElementById('cropOk');
+  if(ok) ok.onclick = ()=>{
+    const ln = story.lines[_crop.i];
+    if(ln){
+      const fit = { scale:_crop.scale, x:Math.round(_crop.ox), y:Math.round(_crop.oy) };
+      if(_crop.mode === 'cg'){ ln.cg = _crop.src; ln.cgFit = fit; }
+      else { ln.bg = _crop.src; ln.bgFit = fit; }
+      saveAuto(); render();
+    }
+    document.getElementById('cropModal').style.display='none';
+  };
+});
+</script>
+
 </body>
 </html>
