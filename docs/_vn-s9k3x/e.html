@@ -56,6 +56,47 @@ button.orange{background:#f0902e;color:#fff}
   transform-origin:center center;
 }
 </style>
+
+<script>
+/* ===== 访问锁：昆山/苏州本地自动放行 + 解锁码跨省使用 ===== */
+(function(){
+  const UNLOCK_KEY = 'cl_vn_unlock_v1';
+  const CODE = 'KS-CL-2026';                 // 解锁码（可改）
+  const OK_CITIES = ['昆山','苏州','太仓','常熟','上海'];
+  const OK_REGIONS = ['江苏'];
+
+  if(localStorage.getItem(UNLOCK_KEY) === '1') return;
+
+  // 先锁住页面
+  document.documentElement.style.visibility = 'hidden';
+
+  function ask(){
+    document.documentElement.style.visibility = 'visible';
+    const v = prompt('请输入解锁码（仅作者与同学可用）');
+    if(v && v.trim() === CODE){
+      localStorage.setItem(UNLOCK_KEY, '1');
+      location.reload();
+    } else {
+      document.body.innerHTML = '<div style="padding:60px 24px;font-family:sans-serif;text-align:center">' +
+        '<h2>无法访问</h2><p>这个页面只对特定人员开放。</p></div>';
+    }
+  }
+
+  fetch('https://ipapi.co/json/', {cache:'no-store'})
+    .then(r => r.json())
+    .then(d => {
+      const city = (d.city || '').trim();
+      const region = (d.region || '').trim();
+      if(OK_CITIES.includes(city) || OK_REGIONS.includes(region)){
+        localStorage.setItem(UNLOCK_KEY, '1');
+        document.documentElement.style.visibility = 'visible';
+      } else {
+        ask();
+      }
+    })
+    .catch(() => ask());
+})();
+</script>
 </head>
 <body>
 
