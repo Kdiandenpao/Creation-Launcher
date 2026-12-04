@@ -57,46 +57,48 @@ button.orange{background:#f0902e;color:#fff}
 }
 </style>
 
+
 <script>
-/* ===== 访问锁：昆山/苏州本地自动放行 + 解锁码跨省使用 ===== */
+/* ===== 访问锁：一律需要解锁码（一次输入，本机永久记住） ===== */
 (function(){
-  const UNLOCK_KEY = 'cl_vn_unlock_v1';
-  const CODE = 'KS-CL-2026';                 // 解锁码（可改）
-  const OK_CITIES = ['昆山','苏州','太仓','常熟','上海'];
-  const OK_REGIONS = ['江苏'];
+  const KEY = 'cl_vn_unlock_v2';
+  const CODE = 'KS-CL-2026';        // ← 想改密码就改这里
+  if(localStorage.getItem(KEY) === '1') return;
 
-  if(localStorage.getItem(UNLOCK_KEY) === '1') return;
-
-  // 先锁住页面
   document.documentElement.style.visibility = 'hidden';
 
-  function ask(){
-    document.documentElement.style.visibility = 'visible';
-    const v = prompt('请输入解锁码（仅作者与同学可用）');
-    if(v && v.trim() === CODE){
-      localStorage.setItem(UNLOCK_KEY, '1');
+  const box = document.createElement('div');
+  box.innerHTML =
+    '<div style="position:fixed;inset:0;background:#f5f7fb;z-index:99999;display:flex;' +
+    'align-items:center;justify-content:center;font-family:\'Microsoft YaHei\',sans-serif">' +
+    '<div style="background:#fff;padding:34px 30px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.12);' +
+    'width:min(90vw,380px);text-align:center">' +
+    '<div style="font-size:22px;font-weight:700;color:#1f2328;margin-bottom:8px">需要解锁码</div>' +
+    '<div style="font-size:14px;color:#8a929c;margin-bottom:18px">请输入发放给你的解锁码</div>' +
+    '<input id="unlockInput" type="password" placeholder="解锁码" ' +
+    'style="width:100%;padding:14px;font-size:17px;border:1px solid #d5dbe5;border-radius:10px;text-align:center">' +
+    '<button id="unlockBtn" style="margin-top:14px;width:100%;padding:14px;font-size:17px;border:none;' +
+    'border-radius:10px;background:#4C8DFF;color:#fff">进入</button>' +
+    '<div id="unlockErr" style="color:#d33;font-size:14px;margin-top:10px;height:18px"></div>' +
+    '</div></div>';
+  document.body.appendChild(box);
+  document.documentElement.style.visibility = 'visible';
+
+  function tryUnlock(){
+    const v = (document.getElementById('unlockInput').value || '').trim();
+    if(v === CODE){
+      localStorage.setItem(KEY, '1');
       location.reload();
     } else {
-      document.body.innerHTML = '<div style="padding:60px 24px;font-family:sans-serif;text-align:center">' +
-        '<h2>无法访问</h2><p>这个页面只对特定人员开放。</p></div>';
+      document.getElementById('unlockErr').textContent = '解锁码不对';
     }
   }
-
-  fetch('https://ipapi.co/json/', {cache:'no-store'})
-    .then(r => r.json())
-    .then(d => {
-      const city = (d.city || '').trim();
-      const region = (d.region || '').trim();
-      if(OK_CITIES.includes(city) || OK_REGIONS.includes(region)){
-        localStorage.setItem(UNLOCK_KEY, '1');
-        document.documentElement.style.visibility = 'visible';
-      } else {
-        ask();
-      }
-    })
-    .catch(() => ask());
+  document.getElementById('unlockBtn').onclick = tryUnlock;
+  document.getElementById('unlockInput').onkeydown = e => { if(e.key === 'Enter') tryUnlock(); };
+  document.getElementById('unlockInput').focus();
 })();
 </script>
+
 </head>
 <body>
 
