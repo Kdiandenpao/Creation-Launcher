@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>写剧情 · 超简单版</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#1f2328;font-family:"Microsoft YaHei",sans-serif;font-size:17px;padding-bottom:24px}
+.top{background:#4C8DFF;color:#fff;padding:14px 18px 10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.top h1{margin:0;font-size:19px}
+.top p{margin:6px 0 0;font-size:13px;opacity:.9}
+.top .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.top .actions button{background:rgba(255,255,255,.18);color:#fff;font-size:14px;padding:9px 12px;border-radius:9px}
+.top .actions button:hover{background:rgba(255,255,255,.3)}
+.top .actions button:first-child{background:#fff;color:#2b6fd6;font-weight:600}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+.step{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.step h2{margin:0 0 10px;font-size:17px;color:#4C8DFF}
+.step .tip{font-size:14px;color:#8a929c;margin-bottom:10px;line-height:1.6}
+input[type=text]{width:100%;padding:12px;font-size:17px;border:1px solid #d5dbe5;border-radius:10px;font-family:inherit}
+textarea{width:100%;min-height:86px;padding:12px;font-size:17px;border:1px solid #d5dbe5;border-radius:10px;font-family:inherit;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:#4C8DFF}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:10px;font-size:17px;padding:13px 18px;background:#eef2f9;color:#1f2328}
+button:hover{background:#e2e9f5}
+button.big{background:#4C8DFF;color:#fff;width:100%;font-size:18px;padding:16px}
+button.big:hover{background:#3a7bee}
+button.green{background:#2ea36a;color:#fff}
+button.orange{background:#f0902e;color:#fff}
+.linecard{background:#fff;border:1px solid #e3e8f0;border-radius:14px;padding:14px;margin-bottom:12px}
+.linecard .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.linecard .no{font-weight:700;color:#4C8DFF;font-size:16px}
+.linecard .who{font-size:14px;color:#8a929c}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row button{font-size:15px;padding:10px 14px}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #e3e8f0}
+.chip{display:inline-block;background:#eef4ff;color:#3a6fd8;border-radius:20px;padding:4px 10px;font-size:13px;margin-left:6px}
+.bottom{display:none}
+.hide{display:none}
+.note{font-size:14px;color:#8a929c;margin-top:8px;line-height:1.6}
+
+/* 预览层 */
+#previewLayer{position:fixed;inset:0;background:#000;z-index:100;display:none;color:#fff}
+#plBg{position:absolute;inset:0;background-size:contain;background-repeat:no-repeat;background-position:center}
+#plBox{position:absolute;left:3%;right:3%;bottom:6%;background:rgba(10,12,18,.9);border-radius:14px;padding:16px;min-height:110px}
+#plName{color:#7fb0ff;font-size:15px;margin-bottom:8px;min-height:18px}
+#plText{font-size:18px;line-height:1.7}
+#plClose{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.16);color:#fff;border:none;
+  border-radius:22px;padding:10px 18px;font-size:16px;z-index:5}
+#plHint{position:absolute;top:16px;left:16px;color:#8a929c;font-size:13px}
+/* 竖屏时把预览旋转成横屏 */
+#previewLayer.rot{
+  width:100vh;height:100vw;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%) rotate(90deg);
+  transform-origin:center center;
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>写剧情（一步一步来）</h1>
+  <p>1. 点蓝色大按钮加一句 → 2. 打字 → 3. 想加图片就点「配图片」→ 4. 最后点「做完了发给我」</p>
+  <div class="actions">
+    <button onclick="exportForDev()">✅ 做完，发给写代码的</button>
+    <button onclick="saveProject()">💾 存一份</button>
+    <button onclick="loadProject()">📂 打开</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="step">
+    <h2>第 1 步：你是谁 + 作品名字</h2>
+    <div class="tip">作者名字必填（导出时会带上，方便分清楚是谁的作品）</div>
+    <input type="text" id="author" placeholder="作者名字（必填，例如：小明 / IHYGE）" style="margin-bottom:10px">
+    <input type="text" id="title" placeholder="作品名字（必填，例如：夏天的最后一天）">
+    <div class="note" id="saveState">内容会自动保存在这个手机浏览器里，关掉页面也不会丢</div>
+  </div>
+
+  <div class="step" style="padding:16px">
+    <h2>第 2 步：加对话</h2>
+    <div class="tip">点下面的蓝色按钮，就会多一句台词；想改哪句直接点框里打字就好</div>
+    <button class="big" onclick="addLine()">➕ 加一句台词</button>
+    <div class="row" style="margin-top:10px">
+      <button class="green" onclick="addTwo()">➕ 一次加两句（推荐）</button>
+      <button onclick="scrollBottom()">⬇ 跳到最下面</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="step">
+    <h2>第 3 步：检查</h2>
+    <div class="tip">点一下看看效果，不满意回来继续改</div>
+    <button class="orange" style="width:100%;font-size:18px;padding:16px" onclick="preview()">👀 看看效果</button>
+  </div>
+</div>
+
+<div class="bottom">
+  <button class="big" onclick="exportForDev()">✅ 做完了，发给写代码的</button>
+  <button onclick="saveProject()">💾 保存</button>
+  <button onclick="loadProject()">📂 打开</button>
+</div>
+
+<div id="previewLayer">
+  <div id="plBg"></div>
+  <button id="plClose" onclick="closePreview()">✕ 关闭预览</button>
+  <div id="plHint">点屏幕继续</div>
+  <div id="plBox"><div id="plName"></div><div id="plText"></div></div>
+</div>
+
+<input type="file" id="fImg" accept="image/*" style="display:none">
+<input type="file" id="fJson" accept=".json" style="display:none">
+
+<script>
+let story = { author:"", title: "", lines: [] };   // {name, text, bg, cg, choicesText}
+let images = {};
+let imgIndex = -1;
+let imgMode = 'bg';
+
+const $ = id => document.getElementById(id);
+const KEY = 'cl_simple_story_v1';
+
+function addLine(){
+  story.lines.push({ name:"", text:"", bg:"", cg:"", choicesText:"" });
+  saveAuto(); render(); scrollBottom();
+}
+function addTwo(){ addLine(); addLine(); }
+function scrollBottom(){ setTimeout(()=>window.scrollTo(0, document.body.scrollHeight), 60); }
+
+function render(){
+  $('author').value = story.author || "";
+  $('title').value = story.title || "";
+  const box = $('list');
+  box.innerHTML = "";
+  story.lines.forEach((ln, i)=>{
+    const d = document.createElement("div");
+    d.className = "linecard";
+
+    const head = document.createElement("div");
+    head.className = "head";
+    const no = document.createElement("span");
+    no.className = "no";
+    no.textContent = "第 " + (i+1) + " 句";
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）";
+    head.append(no, who);
+
+    // 角色
+    const nameInp = document.createElement("input");
+    nameInp.type = "text";
+    nameInp.placeholder = "谁在说话？（不填就是旁白）";
+    nameInp.value = ln.name || "";
+    nameInp.oninput = ()=>{ ln.name = nameInp.value; who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）"; saveAuto(); };
+
+    // 台词
+    const ta = document.createElement("textarea");
+    ta.placeholder = "在这里打这句台词…";
+    ta.value = ln.text || "";
+    ta.style.marginTop = "8px";
+    ta.oninput = ()=>{ ln.text = ta.value; saveAuto(); };
+
+    const row = document.createElement("div");
+    row.className = "row";
+
+    const btnImg = document.createElement("button");
+    btnImg.textContent = ln.bg ? "🖼 换背景图" : "🖼 加背景图";
+    btnImg.className = "green";
+    btnImg.onclick = ()=>{ imgIndex = i; imgMode = 'bg'; $('fImg').click(); };
+
+    const btnCg = document.createElement("button");
+    btnCg.textContent = ln.cg ? "🎬 换 CG" : "🎬 加 CG（这句后全屏播放）";
+    btnCg.className = "orange";
+    btnCg.onclick = ()=>{ imgIndex = i; imgMode = 'cg'; $('fImg').click(); };
+
+    const btnChoice = document.createElement("button");
+    btnChoice.textContent = ln.choicesText ? "🔀 改选项" : "🔀 加选项（让玩家选）";
+    btnChoice.onclick = ()=>{ editChoices(i); };
+
+    const btnDel = document.createElement("button");
+    btnDel.textContent = "🗑 删掉这句";
+    btnDel.onclick = ()=>{
+      if(!confirm("确定删掉第 " + (i+1) + " 句？")) return;
+      removeLine(i);
+    };
+
+    row.append(btnImg, btnCg, btnChoice, btnDel);
+
+    if(ln.bg){
+      const img = document.createElement("img");
+      img.className = "thumb";
+      img.src = ln.bg;
+      row.appendChild(img);
+    }
+    if(ln.cg){
+      const img2 = document.createElement("img");
+      img2.className = "thumb";
+      img2.src = ln.cg;
+      img2.style.borderColor = "#f0902e";
+      row.appendChild(img2);
+    }
+    if(ln.choicesText){
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = "有选项";
+      row.appendChild(chip);
+    }
+
+    d.append(head, nameInp, ta, row);
+    box.appendChild(d);
+  });
+}
+
+function removeLine(i){
+  story.lines.splice(i,1);
+  saveAuto(); render();
+}
+
+function editChoices(i){
+  const ln = story.lines[i];
+  const txt = prompt(
+    "要让玩家做选择吗？每行写一个选项，格式：\n" +
+    "选项文字|跳到第几句\n\n" +
+    "例如：\nA. 好啊|5\nB. 算了吧|7",
+    ln.choicesText || ("A. 好啊|" + (i+2) + "\nB. 算了吧|" + (i+2))
+  );
+  if(txt === null) return;
+  ln.choicesText = txt;
+  saveAuto(); render();
+}
+
+/* 图片 */
+$('fImg').onchange = e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    if(imgIndex >= 0 && story.lines[imgIndex] !== undefined){
+      if(imgMode === 'cg') story.lines[imgIndex].cg = r.result;
+      else story.lines[imgIndex].bg = r.result;
+    }
+    saveAuto(); render();
+  };
+  r.readAsDataURL(f);
+  e.target.value = "";
+};
+
+/* 自动保存 */
+let saveTimer = null;
+function saveAuto(){
+  story.author = $('author').value.trim();
+  story.title = $('title').value.trim();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{
+      localStorage.setItem(KEY, JSON.stringify(story));
+      const t = new Date();
+      const hh = String(t.getHours()).padStart(2,'0');
+      const mm = String(t.getMinutes()).padStart(2,'0');
+      $('saveState').textContent = "✅ 已自动保存（" + hh + ":" + mm + "），关掉页面也不会丢";
+      $('saveState').style.color = "#2ea36a";
+    }catch(err){
+      $('saveState').textContent = "⚠️ 保存失败：图片可能太大，换小一点的图";
+      $('saveState').style.color = "#d33";
+    }
+  }, 400);
+}
+$('title').oninput = saveAuto;
+$('author').oninput = saveAuto;
+
+/* 必填检查 */
+function checkRequired(){
+  const a = $('author').value.trim();
+  const t = $('title').value.trim();
+  if(!a){ alert("请先填写「作者名字」（必填）"); $('author').focus(); return false; }
+  if(!t){ alert("请先填写「作品名字」（必填）"); $('title').focus(); return false; }
+  return true;
+}
+
+function restore(){
+  try{
+    const s = localStorage.getItem(KEY);
+    if(s){
+      story = JSON.parse(s);
+      const n = story.lines ? story.lines.length : 0;
+      if(n > 0) $('saveState').textContent = "✅ 已找回上次的内容（" + n + " 句）";
+    }
+  }catch(e){}
+}
+
+/* 预览（页内弹出，可随时关闭） */
+let pvIndex = 0;
+let pvCg = false;
+function preview(){
+  saveAuto();
+  if(!checkRequired()) return;
+  if(!story.lines.length) return alert("先加一句台词吧");
+  pvIndex = 0; pvCg = false;
+  $('previewLayer').style.display = "block";
+  fitPreviewOrientation();
+  showPreviewLine();
+}
+function fitPreviewOrientation(){
+  const layer = $('previewLayer');
+  if(window.innerHeight > window.innerWidth){
+    layer.classList.add('rot');
+  } else {
+    layer.classList.remove('rot');
+  }
+}
+window.addEventListener('resize', ()=>{ if($('previewLayer').style.display === 'block') fitPreviewOrientation(); });
+
+function closePreview(){
+  clearInterval(window._pvTimer);
+  $('previewLayer').style.display = "none";
+  pvCg = false;
+  $('plBox').style.display = "block";
+}
+
+function showPreviewLine(){
+  const x = story.lines[pvIndex];
+  if(!x) return;
+  pvCg = false;
+  $('plBox').style.display = "block";
+  $('plBg').style.backgroundImage = x.bg ? `url(${x.bg})` : "";
+  $('plName').textContent = x.name || "";
+  const t = x.text || "";
+  let k = 0;
+  $('plText').textContent = "";
+  clearInterval(window._pvTimer);
+  window._pvTimer = setInterval(()=>{
+    $('plText').textContent = t.slice(0, ++k);
+    if(k >= t.length) clearInterval(window._pvTimer);
+  }, 30);
+}
+
+function showPreviewCG(){
+  const x = story.lines[pvIndex];
+  pvCg = true;
+  $('plBox').style.display = "none";
+  $('plBg').style.backgroundImage = `url(${x.cg})`;
+}
+
+$('previewLayer').addEventListener('click', e=>{
+  if(e.target.id === 'plClose') return;
+  const cur = story.lines[pvIndex];
+  // 这一句配了 CG，且还没播放 → 先全屏播 CG
+  if(cur && cur.cg && !pvCg){ showPreviewCG(); return; }
+  if(pvIndex < story.lines.length - 1){
+    pvIndex++; showPreviewLine();
+  } else {
+    if(pvCg){ pvCg = false; $('plBox').style.display = "block"; }
+    $('plText').textContent = "（已经到最后一句了，点右上角关闭）";
+  }
+});
+
+/* 导出 */
+function exportForDev(){
+  saveAuto();
+  if(!checkRequired()) return;
+  if(!story.lines.length) return alert("还没有台词哦");
+  const out = {
+    title: story.title,
+    author: story.author,
+    endingName: "结局",
+    credits: [{role:"作者",name:story.author},{role:"美术",name:""},{role:"剧情",name:story.author}],
+    chapters: [{
+      name: "第一章",
+      scenes: [{
+        bg: "",
+        lines: story.lines.map(l=>({
+          name: l.name, text: l.text, sprite: "", cg: "",
+          cgshow: l.cg || "",
+          bg: l.bg || "",
+          choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=>{
+            const parts = row.split("|");
+            return { text: (parts[0]||"").trim(), to: Math.max(0, (parseInt(parts[1])||1) - 1) };
+          })
+        }))
+      }]
+    }]
+  };
+  download(story.author + "-" + story.title + "-剧本.json", JSON.stringify(out, null, 2));
+  alert("已经生成剧本文件！\n文件名：\n" + story.author + "-" + story.title + "-剧本.json\n\n把下载到的文件发给写代码的人就行。");
+}
+
+function saveProject(){
+  saveAuto();
+  if(!checkRequired()) return;
+  download(story.author + "-" + story.title + "-保存.json", JSON.stringify({ story: story }, null, 2));
+  alert("已保存。以后想接着改，点「📂 打开」选这个文件。");
+}
+
+function loadProject(){ $('fJson').click(); }
+$('fJson').onchange = e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const d = JSON.parse(r.result);
+      story = d.story || d;
+      if(!story.lines) story.lines = [];
+      saveAuto(); render();
+      alert("打开成功，可以继续改了");
+    }catch(err){ alert("这个文件打不开：" + err.message); }
+  };
+  r.readAsText(f);
+  e.target.value = "";
+};
+
+function download(name, text){
+  const b = new Blob([text], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(b);
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+}
+
+restore();
+render();
+</script>
+</body>
+</html>
