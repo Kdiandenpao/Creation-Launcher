@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>视觉小说 Demo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0f14;color:#e6e8ec;
+  font-family:"Microsoft YaHei",-apple-system,sans-serif;user-select:none}
+.screen{position:fixed;inset:0;display:none}
+.screen.active{display:block}
+
+/* ---------- 标题页 ---------- */
+#titleScreen{background:linear-gradient(135deg,#1b2130,#0d0f14 60%)}
+#titleCover{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.55}
+#titleWrap{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 12%}
+#gameTitle{font-size:40px;font-weight:700;letter-spacing:4px;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);margin-bottom:36px}
+.menuBtn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#e6e8ec;
+  width:260px;padding:14px;margin-bottom:12px;border-radius:10px;font-size:17px;text-align:left;padding-left:22px;cursor:pointer}
+.menuBtn:hover{background:rgba(76,141,255,.25);border-color:#4C8DFF}
+
+/* ---------- 章节选择 ---------- */
+#chapterScreen{background:#12151c}
+.hdr{padding:18px 20px;font-size:19px;font-weight:600;border-bottom:1px solid #232838;display:flex;align-items:center;gap:14px}
+.hdr .back{background:#232838;border:none;color:#e6e8ec;border-radius:8px;padding:8px 14px;font-size:15px;cursor:pointer}
+.chapGrid{display:flex;flex-wrap:wrap;gap:18px;padding:26px}
+.chapCard{width:170px;height:120px;border-radius:12px;background:#1c2130;border:1px solid #2e3448;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;cursor:pointer;position:relative}
+.chapCard.locked{opacity:.45;cursor:not-allowed}
+.chapCard .num{position:absolute;top:8px;left:12px;font-size:13px;color:#8b93a7}
+.chapCard .lock{font-size:22px;margin-bottom:6px}
+
+/* ---------- 游戏界面 ---------- */
+#gameScreen{background:#000}
+#bg{position:absolute;inset:0;background-size:cover;background-position:center}
+#sprite{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:72%;
+  background-size:contain;background-repeat:no-repeat;background-position:bottom}
+#topBar{position:absolute;top:0;left:0;right:0;padding:10px 16px;background:linear-gradient(rgba(0,0,0,.6),transparent);
+  font-size:15px;color:#c9d1e0;display:flex;justify-content:space-between}
+#nameBox{position:absolute;left:4%;bottom:31%;background:rgba(20,24,34,.92);border:1px solid #4C8DFF;
+  padding:6px 18px;border-radius:8px;font-size:15px;color:#8fb6ff;min-width:80px;text-align:center}
+#dialogBox{position:absolute;left:3%;right:3%;bottom:12%;min-height:120px;background:rgba(10,12,18,.9);
+  border:1px solid #2a3246;border-radius:12px;padding:16px 20px;font-size:17px;line-height:1.65}
+#bottomBar{position:absolute;left:0;right:0;bottom:0;height:10%;display:flex;align-items:center;
+  justify-content:space-around;background:rgba(10,12,18,.75)}
+#bottomBar button{flex:1;background:none;border:none;color:#9aa4b8;font-size:15px;padding:12px 0;cursor:pointer}
+#bottomBar button:hover{color:#fff}
+#choices{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:14px;z-index:5}
+#choices button{min-width:260px;padding:16px;font-size:17px;border:1px solid #4C8DFF;border-radius:10px;
+  background:rgba(20,30,50,.95);color:#e6e8ec;cursor:pointer}
+#choices button:hover{background:#4C8DFF;color:#fff}
+
+/* ---------- 存档 ---------- */
+#saveScreen,#setScreen{background:#12151c}
+.saveGrid{display:flex;flex-wrap:wrap;gap:16px;padding:24px}
+.saveSlot{width:210px;height:120px;border-radius:12px;background:#1c2130;border:1px solid #2e3448;
+  padding:10px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;font-size:14px}
+.saveSlot.empty{color:#6b7280;align-items:center;justify-content:center}
+.saveSlot .meta{font-size:12px;color:#8b93a7;line-height:1.5}
+.saveSlot:hover{border-color:#4C8DFF}
+.setRow{padding:16px 24px;border-bottom:1px solid #232838;display:flex;justify-content:space-between;align-items:center;max-width:640px}
+.btn{background:#4C8DFF;border:none;color:#fff;padding:10px 18px;border-radius:8px;font-size:15px;cursor:pointer}
+.btn.gray{background:#232838;color:#e6e8ec}
+.credit{position:absolute;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:16px}
+</style>
+</head>
+<body>
+
+<!-- 标题页 -->
+<div class="screen active" id="titleScreen">
+  <div id="titleCover"></div>
+  <div id="titleWrap">
+    <div id="gameTitle">我的视觉小说</div>
+    <button class="menuBtn" onclick="goChapters()">开始游戏</button>
+    <button class="menuBtn" onclick="showSave('load')">读取存档</button>
+    <button class="menuBtn" onclick="showScreen('setScreen')">设置</button>
+    <button class="menuBtn" onclick="toggleCredit(true)">开发人员名单</button>
+    <button class="menuBtn" onclick="importStory()">导入剧本 JSON</button>
+  </div>
+  <div class="credit" id="creditBox">
+    <div style="font-size:20px;color:#4C8DFF">开发人员名单</div>
+    <div id="creditList" style="text-align:center;line-height:2"></div>
+    <div style="margin-top:18px"><button class="btn" onclick="toggleCredit(false)">关闭</button></div>
+  </div>
+</div>
+
+<!-- 章节选择 -->
+<div class="screen" id="chapterScreen">
+  <div class="hdr"><button class="back" onclick="showScreen('titleScreen')">← 返回</button><span>选择章节</span></div>
+  <div class="chapGrid" id="chapGrid"></div>
+</div>
+
+<!-- 游戏界面 -->
+<div class="screen" id="gameScreen">
+  <div id="bg"></div><div id="sprite"></div>
+  <div id="topBar"><span id="chapterName"></span><span id="progress"></span></div>
+  <img id="cgImg" style="position:absolute;left:8%;right:8%;top:12%;bottom:34%;width:84%;height:52%;object-fit:contain;display:none">
+  <div id="nameBox"></div>
+  <div id="dialogBox">点击屏幕继续</div>
+  <div id="choices"></div>
+  <div id="bottomBar">
+    <button onclick="showScreen('setScreen')">设置</button>
+    <button onclick="showSave('save')">存档</button>
+    <button onclick="backToChapters()">退出</button>
+    <button onclick="prevLine()">上一条</button>
+  </div>
+</div>
+
+<div id="cgShow" style="position:fixed;inset:0;background:#000;display:none;z-index:50">
+  <img id="cgShowImg" style="width:100%;height:100%;object-fit:contain">
+  <div style="position:absolute;right:16px;bottom:14px;color:#8b93a7;font-size:13px">点击继续</div>
+</div>
+
+<!-- 结局 / Game Over -->
+<div class="screen" id="endScreen">
+  <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0f14">
+    <div style="font-size:46px;letter-spacing:6px;color:#e5484d;text-shadow:0 0 30px rgba(229,72,77,.4)">GAME OVER</div>
+    <div id="endName" style="font-size:24px;color:#fff;margin-top:8px">结局：未命名</div>
+    <div id="endStats" style="font-size:15px;color:#8b93a7;margin-bottom:26px">结局 0 / 15　对话 0</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn" onclick="showSave('save')">存档</button>
+      <button class="btn gray" onclick="goChapters()">返回菜单</button>
+      <button class="btn gray" onclick="showScreen('setScreen')">设置</button>
+      <button class="btn gray" onclick="quitGame()">退出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 存档 -->
+<div class="screen" id="saveScreen">
+  <div class="hdr"><button class="back" onclick="closeSave()">← 返回</button><span id="saveTitle">存档</span></div>
+  <div class="saveGrid" id="saveGrid"></div>
+</div>
+
+<!-- 设置 -->
+<div class="screen" id="setScreen">
+  <div class="hdr"><button class="back" onclick="showScreen(gameActive?'gameScreen':'titleScreen')">← 返回</button><span>设置</span></div>
+  <div class="setRow"><span>文字速度</span><input type="range" min="10" max="80" value="28" id="speedRange" style="width:200px"></div>
+  <div class="setRow"><span>背景音乐音量</span><input type="range" min="0" max="100" value="70" style="width:200px"></div>
+  <div class="setRow"><span>音效音量</span><input type="range" min="0" max="100" value="80" style="width:200px"></div>
+  <div class="setRow"><span>重置全部存档</span><button class="btn gray" onclick="resetSaves()">重置</button></div>
+  <div class="hdr" style="border-top:1px solid #232838;font-size:16px">插图（P1~P4 / 封面）</div>
+  <div class="setRow">
+    <span>选择位置</span>
+    <select id="artSlot" style="background:#12141a;color:#e6e8ec;border:1px solid #2e3448;border-radius:6px;padding:8px">
+      <option value="cover">封面（标题页）</option>
+      <option value="P1">P1 · 第一章插画</option>
+      <option value="P2">P2 · 第二章插画</option>
+      <option value="P3">P3 · 第三章插画</option>
+      <option value="P4">P4 · 游戏内插图</option>
+    </select>
+  </div>
+  <div class="setRow"><span>导入图片</span><button class="btn" onclick="pickArt()">选择文件</button></div>
+  <div class="setRow"><span>清除该位置插图</span><button class="btn gray" onclick="clearArt()">清除</button></div>
+  <input type="file" id="artFile" accept="image/*" style="display:none">
+</div>
+
+<script>
+/* ================= 剧本数据（之后可替换成编辑器导出的 JSON） ================= */
+const STORY = {
+  title: "我的视觉小说",
+  endingName: "米米米",
+  credits: [
+    { role: "作者", name: "IHYGE" },
+    { role: "游戏", name: "Rs-Saler" },
+    { role: "美术", name: "IHYGE" },
+    { role: "剧情", name: "why" },
+    { role: "程序", name: "CL 视觉小说引擎" }
+  ],
+  chapters: [
+    {
+      name: "第一章 · 初次见面",
+      locked: false,
+      scenes: [
+        { bg: "", lines: [
+          { name:"", text:"（这是一个用草图还原的可玩 Demo）", bg:"", sprite:"" },
+          { name:"", text:"点击屏幕继续对话，右下角可以存档。", bg:"", sprite:"" },
+          { name:"旁白", text:"放学后的教室，夕阳照进来。", bg:"", sprite:"" },
+          { name:"林夏", text:"你还没走啊？", bg:"", sprite:"" },
+          { name:"", text:"她站在门口，手里拿着两瓶汽水。", bg:"", sprite:"",
+            choices:[ {text:"A. 我在等你", to:"等你"}, {text:"B. 马上就走", to:"离开"} ] }
+        ]}
+      ]
+    },
+    { name: "第二章 · 雨天", locked: true, scenes: [] },
+    { name: "第三章 · 告白", locked: true, scenes: [] }
+  ]
+};
+const ASSETS = {};   // 图片名 -> dataURL
+
+/* ================= 状态 ================= */
+let chapter = 0, scene = 0, line = 0;
+let gameActive = false;
+let typing = null;
+let textSpeed = 28;
+let saveMode = 'save';
+let cgShowing = false;
+
+const $ = id => document.getElementById(id);
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+function toggleCredit(v){
+  $('creditBox').style.display = v?'flex':'none';
+  if(v){
+    const c = STORY.credits || [];
+    $('creditList').innerHTML = c.map(x=>`<div><span style="color:#8b93a7">${x.role}：</span>${x.name}</div>`).join('');
+  }
+}
+
+/* ================= 插图资源（本地保存） ================= */
+const ART_KEY = 'cl_vn_art_v1';
+function loadArt(){
+  try { return JSON.parse(localStorage.getItem(ART_KEY)) || {}; }
+  catch(e){ return {}; }
+}
+function saveArt(a){ try{ localStorage.setItem(ART_KEY, JSON.stringify(a)); }catch(e){ alert('图片太大，浏览器存不下，请换小一点的图'); } }
+
+/* ================= 导入剧本 JSON（兼容简易编辑器导出） ================= */
+const STORY_KEY = 'cl_vn_story_v1';
+function importStory(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json';
+  inp.onchange = e=>{
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = ()=>{
+      try{
+        const d = JSON.parse(r.result);
+        applyStory(d);
+        try{ localStorage.setItem(STORY_KEY, JSON.stringify(d)); }catch(err){}
+        alert('剧本已载入：' + (d.title || '未命名'));
+      }catch(err){ alert('剧本读取失败：' + err.message); }
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function applyStory(d){
+  if(!d || !d.chapters) return;
+  STORY.title = d.title || '未命名作品';
+  STORY.endingName = d.endingName || STORY.endingName;
+  if(d.credits) STORY.credits = d.credits;
+  STORY.chapters = d.chapters;
+  $('gameTitle').textContent = STORY.title;
+  if(document.activeElement) document.activeElement.blur();
+}
+try{
+  const saved = localStorage.getItem(STORY_KEY);
+  if(saved) applyStory(JSON.parse(saved));
+}catch(e){}
+
+/* ================= 统计与结局 ================= */
+const STAT_KEY = 'cl_vn_stats_v1';
+function loadStats(){
+  try { return JSON.parse(localStorage.getItem(STAT_KEY)) || { lines:0, endings:[] }; }
+  catch(e){ return { lines:0, endings:[] }; }
+}
+function saveStats(s){ localStorage.setItem(STAT_KEY, JSON.stringify(s)); }
+
+function showEnding(name){
+  const st = loadStats();
+  if(!st.endings.includes(name)) st.endings.push(name);
+  saveStats(st);
+  $('endName').textContent = '结局：' + name;
+  $('endStats').textContent = `结局 ${st.endings.length} / 15　对话 ${st.lines}`;
+  gameActive = false;
+  showScreen('endScreen');
+}
+function quitGame(){
+  showScreen('titleScreen');
+  gameActive = false;
+}
+
+/* ================= 标题 ================= */
+$('gameTitle').textContent = STORY.title;
+const PH = 'placeholder.jpg';   // 测试占位图（后期替换成真插图）
+function applyArt(){
+  const a = loadArt();
+  Object.assign(ASSETS, a);
+  $('titleCover').style.backgroundImage = `url(${ASSETS['cover'] || PH})`;
+  document.querySelectorAll('.chapCard').forEach((el,i)=>{
+    const key = 'P' + (i+1);
+    el.style.backgroundImage = `url(${ASSETS[key] || PH})`;
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+  });
+  const p4 = ASSETS['P4'] || PH;
+  $('cgImg').src = p4;
+  $('cgImg').style.display = 'block';
+}
+applyArt();
+
+/* ================= 章节 ================= */
+function goChapters(){
+  $('chapGrid').innerHTML = '';
+  STORY.chapters.forEach((c,i)=>{
+    const d = document.createElement('div');
+    d.className = 'chapCard' + (c.locked ? ' locked':'');
+    d.innerHTML = `<div class="num">${i+1}</div>` +
+      (c.locked ? '<div class="lock">🔒</div>' : '') +
+      `<div>${c.name}</div>`;
+    if(!c.locked) d.onclick = ()=>startChapter(i);
+    $('chapGrid').appendChild(d);
+  });
+  showScreen('chapterScreen');
+}
+function startChapter(i){
+  if(!STORY.chapters[i] || !STORY.chapters[i].scenes.length){ alert('本章还没有内容'); return; }
+  chapter = i; scene = 0; line = 0; gameActive = true;
+  showScreen('gameScreen');
+  render();
+}
+function backToChapters(){ gameActive = false; goChapters(); }
+
+/* ================= 渲染对话 ================= */
+function curLines(){
+  const c = STORY.chapters[chapter];
+  return c.scenes[scene] ? c.scenes[scene].lines : [];
+}
+function render(){
+  const c = STORY.chapters[chapter];
+  const sc = c.scenes[scene];
+  const lines = sc.lines;
+  const ln = lines[line];
+  if(!ln) return;
+
+  $('chapterName').textContent = c.name;
+  $('progress').textContent = `${line+1} / ${lines.length}`;
+
+  const bg = ln.bg || sc.bg || '';
+  $('bg').style.backgroundImage = bg && ASSETS[bg] ? `url(${ASSETS[bg]})` : '';
+  const spr = ln.sprite || '';
+  $('sprite').style.backgroundImage = spr && ASSETS[spr] ? `url(${ASSETS[spr]})` : '';
+  $('nameBox').style.display = ln.name ? 'block' : 'none';
+  $('nameBox').textContent = ln.name || '';
+  $('choices').innerHTML = '';
+  typeOut(ln.text || '', ()=>showChoices(ln));
+}
+function typeOut(text, done){
+  clearInterval(typing);
+  const box = $('dialogBox');
+  box.textContent = '';
+  let i = 0;
+  typing = setInterval(()=>{
+    box.textContent = text.slice(0, ++i);
+    if(i >= text.length){ clearInterval(typing); done && done(); }
+  }, textSpeed);
+}
+function showChoices(ln){
+  if(!ln.choices || !ln.choices.length) return;
+  ln.choices.forEach(ch=>{
+    const b = document.createElement('button');
+    b.textContent = ch.text;
+    b.onclick = e=>{ e.stopPropagation(); chooseOption(ch); };
+    $('choices').appendChild(b);
+  });
+}
+function chooseOption(ch){
+  $('choices').innerHTML = '';
+  // 支持「跳到第 N 句」（简易编辑器导出的格式）
+  if(typeof ch.to === 'number' && ch.to >= 0){
+    const lines = curLines();
+    if(ch.to < lines.length){ line = ch.to; render(); return; }
+  }
+  nextLine();
+}
+
+/* ================= 点击继续 ================= */
+$('gameScreen').addEventListener('click', e=>{
+  if(e.target.closest('#bottomBar') || e.target.closest('#choices')) return;
+  if($('choices').children.length) return;   // 有选项时先选
+  nextLine();
+});
+function nextLine(){
+  const st = loadStats(); st.lines++; saveStats(st);
+
+  // 当前这句如配置了 CG 演出，先全屏展示
+  const lines = curLines();
+  const cur = lines[line];
+  if(cur && cur.cgshow && ASSETS[cur.cgshow] && !cgShowing){
+    cgShowing = true;
+    $('cgShowImg').src = ASSETS[cur.cgshow];
+    $('cgShow').style.display = 'block';
+    return;
+  }
+  if(cgShowing){
+    cgShowing = false;
+    $('cgShow').style.display = 'none';
+  }
+
+  if(line < lines.length - 1){ line++; render(); return; }
+  // 本章结束
+  if(chapter + 1 < STORY.chapters.length){
+    STORY.chapters[chapter+1].locked = false;
+    alert('本章结束，已解锁下一章');
+    goChapters();
+  } else {
+    showEnding(STORY.endingName || '米米米');
+  }
+}
+function prevLine(){
+  if(line > 0){ line--; render(); }
+}
+
+/* ================= 存档 ================= */
+const SAVE_KEY = 'cl_vn_saves_v1';
+function loadSaves(){
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || [null,null,null,null]; }
+  catch(e){ return [null,null,null,null]; }
+}
+function saveSaves(arr){ localStorage.setItem(SAVE_KEY, JSON.stringify(arr)); }
+
+function showSave(mode){
+  saveMode = mode;
+  $('saveTitle').textContent = mode === 'save' ? '存档' : '读档';
+  const grid = $('saveGrid');
+  grid.innerHTML = '';
+  const saves = loadSaves();
+  saves.forEach((s,i)=>{
+    const d = document.createElement('div');
+    if(!s){
+      d.className = 'saveSlot empty';
+      d.textContent = '无存档';
+      d.onclick = ()=>{ if(mode==='save') doSave(i); };
+    } else {
+      d.className = 'saveSlot';
+      d.innerHTML = `<div style="font-weight:600">${s.chapterName}</div>
+        <div class="meta">章节：第 ${s.chapter+1} 章<br>时间：${s.time}</div>`;
+      d.onclick = ()=>{
+        if(mode === 'save'){
+          if(confirm('覆盖这个存档？')) doSave(i);
+        } else {
+          loadSave(i);
+        }
+      };
+    }
+    grid.appendChild(d);
+  });
+  showScreen('saveScreen');
+}
+function closeSave(){
+  showScreen(gameActive ? 'gameScreen' : 'titleScreen');
+}
+function doSave(i){
+  const saves = loadSaves();
+  const c = STORY.chapters[chapter];
+  saves[i] = {
+    chapter, scene, line,
+    chapterName: c.name,
+    time: new Date().toLocaleString('zh-CN', {hour12:false})
+  };
+  saveSaves(saves);
+  alert('已存档到第 ' + (i+1) + ' 格');
+  showSave('save');
+}
+function loadSave(i){
+  const s = loadSaves()[i];
+  if(!s) return;
+  chapter = s.chapter; scene = s.scene||0; line = s.line||0;
+  gameActive = true;
+  showScreen('gameScreen');
+  render();
+}
+function resetSaves(){
+  if(!confirm('清空全部存档？')) return;
+  localStorage.removeItem(SAVE_KEY);
+  alert('已清空');
+}
+
+/* 文字速度 */
+$('speedRange').oninput = e=>{ textSpeed = 108 - Number(e.target.value); };
+
+/* 插图导入 */
+function pickArt(){ $('artFile').click(); }
+$('artFile').onchange = e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const slot = $('artSlot').value;
+  const r = new FileReader();
+  r.onload = ()=>{
+    const a = loadArt();
+    a[slot] = r.result;
+    saveArt(a);
+    applyArt();
+    alert('已设置 ' + slot + ' 插图');
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+};
+function clearArt(){
+  const slot = $('artSlot').value;
+  const a = loadArt();
+  delete a[slot];
+  saveArt(a);
+  delete ASSETS[slot];
+  applyArt();
+  if(slot === 'P4') $('cgImg').style.display = 'none';
+  alert('已清除 ' + slot);
+}
+</script>
+</body>
+</html>
