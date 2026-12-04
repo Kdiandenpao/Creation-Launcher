@@ -61,7 +61,7 @@ button.orange{background:#f0902e;color:#fff}
 
 <script>
 /* ===== 访问锁：解锁码 + 防暴力猜码（错误次数限制、冷却、黑名单） ===== */
-(function(){
+document.addEventListener('DOMContentLoaded', function(){
   const UKEY   = 'cl_vn_unlock_v3';
   const FKEY   = 'cl_vn_fail_v3';
   const CODE   = 'xia888';
@@ -134,10 +134,10 @@ button.orange{background:#f0902e;color:#fff}
     input.focus();
   }
 
-  document.body.appendChild(root);
+  (document.body || document.documentElement).appendChild(root);
   document.documentElement.style.visibility = 'visible';
   render();
-})();
+});
 </script>
 
 
