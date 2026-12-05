@@ -734,5 +734,40 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 
+
+<script>
+/* ===== 运行兜底：任何报错都显示出来，且不影响按钮 ===== */
+window.addEventListener('error', function(e){
+  try{
+    var bar = document.getElementById('clErrBar');
+    if(!bar){
+      bar = document.createElement('div');
+      bar.id = 'clErrBar';
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#c62828;color:#fff;' +
+        'font-size:13px;padding:10px 14px;z-index:99999;line-height:1.5';
+      document.body.appendChild(bar);
+    }
+    bar.textContent = '脚本错误：' + (e.message || '未知') + '（可截图发给老师）';
+  }catch(_){}
+});
+/* 恢复：如果列表空了但本地有数据，重新读一次 */
+document.addEventListener('DOMContentLoaded', function(){
+  try{
+    setTimeout(function(){
+      if((!story.lines || story.lines.length === 0)){
+        var raw = localStorage.getItem('cl_simple_story_v1_backup') || localStorage.getItem('cl_simple_story_v1');
+        if(raw){
+          var d = JSON.parse(raw);
+          if(d && d.lines && d.lines.length){
+            story = d;
+            render();
+          }
+        }
+      }
+    }, 400);
+  }catch(_){}
+});
+</script>
+
 </body>
 </html>
