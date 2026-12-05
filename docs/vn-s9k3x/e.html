@@ -146,6 +146,22 @@ document.addEventListener('DOMContentLoaded', function(){
     </div>
   </div>
 
+
+  <div class="step" style="background:#f0f6ff">
+    <h2>💡 选项怎么写（重要）</h2>
+    <div class="tip" style="margin:0;line-height:1.9">
+      格式：<b>选项文字 | 跳到第几句 | 条件（可省略）</b><br><br>
+      <b>普通选项</b><br>
+      <code>A. 我在等你|5</code><br>
+      <code>B. 马上就走|8</code><br><br>
+      <b>解锁式选项（达成条件后才出现）</b><br>
+      <code>C. 再试一次|12|end:米米米</code> ← 达成结局「米米米」后出现<br>
+      <code>D. 看过的场景|20|cg:CG01</code> ← 看过 CG01 后出现<br>
+      <code>E. 老玩家专属|30|lines&gt;=50</code> ← 对话累计 50 句后出现<br><br>
+      <span style="color:#c62828"><b>注意：</b>「第几句」是从 1 开始数，不是 0</span>
+    </div>
+  </div>
+
   <div class="step" style="background:#eef4ff">
     <h2>💡 关于保存</h2>
     <div class="tip" style="margin:0">
@@ -502,6 +518,16 @@ $('previewLayer').addEventListener('click', e=>{
 });
 
 /* 导出 */
+
+/* 解析选项行：文字|目标句|条件(可选) */
+function parseChoiceRow(row){
+  const parts = row.split("|");
+  const text = (parts[0]||"").trim();
+  const to = Math.max(0, (parseInt(parts[1])||1) - 1);
+  const cond = (parts[2]||"").trim();
+  return { text, to, cond };
+}
+
 function exportForDev(){
   saveAuto();
   if(!checkRequired()) return;
@@ -526,10 +552,7 @@ function exportForDev(){
           cg: "",
           cgshow: l.cg || "",
           bg: l.bg || "",
-          choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=>{
-            const parts = row.split("|");
-            return { text: (parts[0]||"").trim(), to: Math.max(0, (parseInt(parts[1])||1) - 1) };
-          })
+          choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=> parseChoiceRow(row))
         }))
       }]
     }]
