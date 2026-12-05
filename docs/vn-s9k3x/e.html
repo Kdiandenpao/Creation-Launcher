@@ -57,167 +57,55 @@ button.orange{background:#f0902e;color:#fff}
 }
 </style>
 
-
-
 <script>
-/* ===== 访问锁：解锁码 + 防暴力猜码（错误次数限制、冷却、黑名单） ===== */
+/* ===== 访问锁：解锁码 + 错误次数限制 ===== */
 document.addEventListener('DOMContentLoaded', function(){
-  const UKEY   = 'cl_vn_unlock_v3';
-  const FKEY   = 'cl_vn_fail_v3';
-  const CODE   = 'xia888';
-  const MAXTRY = 5;              // 最多错几次
-  const LOCKMS = 10 * 60 * 1000; // 冷却 10 分钟
-
-  if(localStorage.getItem(UKEY) === '1') return;
-
-  let fail = {};
-  try { fail = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch(e){ fail = {}; }
-  const now = Date.now();
-
-  document.documentElement.style.visibility = 'hidden';
-  const root = document.createElement('div');
-
+  const KEY='cl_vn_unlock_v3', FKEY='cl_vn_fail_v3', CODE='xia888';
+  const MAXTRY=5, LOCKMS=10*60*1000;
+  if(localStorage.getItem(KEY)==='1') return;
+  let fail={};
+  try{ fail=JSON.parse(localStorage.getItem(FKEY))||{}; }catch(e){ fail={}; }
+  const now=Date.now();
   function persist(){ try{ localStorage.setItem(FKEY, JSON.stringify(fail)); }catch(e){} }
+  function blocked(){ return (fail.count||0)>=MAXTRY && fail.lockUntil && fail.lockUntil>now ? fail.lockUntil-now : 0; }
 
-  function blockedMs(){
-    if((fail.count||0) >= MAXTRY && fail.lockUntil && fail.lockUntil > now){
-      return fail.lockUntil - now;
-    }
-    return 0;
-  }
-
-  
-/* ===== 人物（立绘）管理 ===== */
-let charImgIndex = -1;
-
-function addChar(){
-  const name = prompt('角色名字（例如：林夏）');
-  if(!name) return;
-  if(!story.characters) story.characters = [];
-  if(story.characters.some(c=>c.name === name)){ alert('已经有这个角色了'); return; }
-  story.characters.push({ name: name, img: "" });
-  saveAuto(); render();
-  charImgIndex = story.characters.length - 1;
-  alert('已添加「' + name + '」，现在请选择它的立绘图片');
-  $('fCharImg').click();
-}
-
-function pickCharImg(i){
-  charImgIndex = i;
-  $('fCharImg').click();
-}
-
-function delChar(i){
-  if(!confirm('删除角色「' + story.characters[i].name + '」？')) return;
-  story.characters.splice(i,1);
-  saveAuto(); render();
-}
-
-$('fCharImg').onchange = e=>{
-  const f = e.target.files[0]; if(!f) return;
-  const r = new FileReader();
-  r.onload = ()=>{
-    if(charImgIndex >= 0 && story.characters[charImgIndex]){
-      story.characters[charImgIndex].img = r.result;
-    }
-    saveAuto(); render();
-  };
-  r.readAsDataURL(f);
-  e.target.value = '';
-};
-
-function renderChars(){
-  const box = $('charList');
-  if(!box) return;
-  box.innerHTML = '';
-  const chars = story.characters || [];
-  if(!chars.length){
-    box.innerHTML = '<div class="note">还没有角色。点上面的蓝色按钮添加。</div>';
-    return;
-  }
-  chars.forEach((c,i)=>{
-    const row = document.createElement('div');
-    row.className = 'linecard';
-    row.style.marginBottom = '8px';
-    row.innerHTML =
-      '<div class="head"><span class="no">' + c.name + '</span>' +
-      '<span class="who">' + (c.img ? '已上传立绘' : '还没有立绘') + '</span></div>';
-    const ops = document.createElement('div');
-    ops.className = 'row';
-    const b1 = document.createElement('button');
-    b1.textContent = c.img ? '🖼 换立绘' : '🖼 上传立绘';
-    b1.className = 'green';
-    b1.onclick = ()=>pickCharImg(i);
-    const b2 = document.createElement('button');
-    b2.textContent = '🗑 删除角色';
-    b2.onclick = ()=>delChar(i);
-    ops.append(b1, b2);
-    if(c.img){
-      const img = document.createElement('img');
-      img.className = 'thumb';
-      img.src = c.img;
-      ops.appendChild(img);
-    }
-    row.appendChild(ops);
-    box.appendChild(row);
-  });
-}
-
-function render(){
-    const wait = blockedMs();
-    if(wait > 0){
-      const min = Math.ceil(wait/60000);
-      root.innerHTML =
-        '<div style="position:fixed;inset:0;background:#f5f7fb;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:\'Microsoft YaHei\',sans-serif">' +
-        '<div style="background:#fff;padding:34px 30px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.12);width:min(90vw,380px);text-align:center">' +
-        '<div style="font-size:22px;font-weight:700;color:#d33;margin-bottom:10px">访问已锁定</div>' +
-        '<div style="font-size:15px;color:#8a929c;line-height:1.8">错误次数过多<br>请等待约 ' + min + ' 分钟后再试</div>' +
-        '</div></div>';
-      setTimeout(()=>{ if(blockedMs() <= 0){ fail.count = 0; persist(); render(); } }, 5000);
+  document.documentElement.style.visibility='hidden';
+  const root=document.createElement('div');
+  function render(){
+    const wait=blocked();
+    if(wait>0){
+      const min=Math.ceil(wait/60000);
+      root.innerHTML='<div style="position:fixed;inset:0;background:#f5f7fb;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:sans-serif">'+
+        '<div style="background:#fff;padding:34px 30px;border-radius:16px;text-align:center;width:min(90vw,380px)">'+
+        '<div style="font-size:22px;font-weight:700;color:#d33;margin-bottom:10px">访问已锁定</div>'+
+        '<div style="font-size:15px;color:#8a929c">错误次数过多，请等待约 '+min+' 分钟</div></div></div>';
+      setTimeout(()=>{ if(blocked()<=0){ fail.count=0; persist(); render(); } },5000);
       return;
     }
-    root.innerHTML =
-      '<div style="position:fixed;inset:0;background:#f5f7fb;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:\'Microsoft YaHei\',sans-serif">' +
-      '<div style="background:#fff;padding:34px 30px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.12);width:min(90vw,380px);text-align:center">' +
-      '<div style="font-size:22px;font-weight:700;color:#1f2328;margin-bottom:8px">需要解锁码</div>' +
-      '<div style="font-size:14px;color:#8a929c;margin-bottom:18px">请输入发放给你的解锁码</div>' +
-      '<input id="unlockInput" type="password" placeholder="解锁码" style="width:100%;padding:14px;font-size:17px;' +
-      'border:1px solid #d5dbe5;border-radius:10px;text-align:center">' +
-      '<button id="unlockBtn" style="margin-top:14px;width:100%;padding:14px;font-size:17px;border:none;' +
-      'border-radius:10px;background:#4C8DFF;color:#fff">进入</button>' +
-      '<div id="unlockErr" style="color:#d33;font-size:14px;margin-top:10px;height:18px"></div>' +
-      '<div style="font-size:12px;color:#b6bcc7;margin-top:6px">连续错误 ' + MAXTRY + ' 次将锁定 ' + (LOCKMS/60000) + ' 分钟</div>' +
-      '</div></div>';
-
-    const input = document.getElementById('unlockInput');
-    const err = document.getElementById('unlockErr');
-    function tryUnlock(){
-      const v = (input.value || '').trim();
-      if(v === CODE){
-        localStorage.setItem(UKEY, '1');
-        fail.count = 0; persist();
-        location.reload();
-        return;
-      }
-      fail.count = (fail.count || 0) + 1;
-      fail.last = now;
-      if(fail.count >= MAXTRY){ fail.lockUntil = now + LOCKMS; }
+    root.innerHTML='<div style="position:fixed;inset:0;background:#f5f7fb;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:sans-serif">'+
+      '<div style="background:#fff;padding:34px 30px;border-radius:16px;text-align:center;width:min(90vw,380px)">'+
+      '<div style="font-size:22px;font-weight:700;margin-bottom:8px">需要解锁码</div>'+
+      '<div style="font-size:14px;color:#8a929c;margin-bottom:18px">请输入发放给你的解锁码</div>'+
+      '<input id="unlockInput" type="password" placeholder="解锁码" style="width:100%;padding:14px;font-size:17px;border:1px solid #d5dbe5;border-radius:10px;text-align:center">'+
+      '<button id="unlockBtn" style="margin-top:14px;width:100%;padding:14px;font-size:17px;border:none;border-radius:10px;background:#4C8DFF;color:#fff">进入</button>'+
+      '<div id="unlockErr" style="color:#d33;font-size:14px;margin-top:10px;height:18px"></div></div></div>';
+    const inp=document.getElementById('unlockInput'), err=document.getElementById('unlockErr');
+    function go(){
+      if((inp.value||'').trim()===CODE){ localStorage.setItem(KEY,'1'); fail.count=0; persist(); location.reload(); return; }
+      fail.count=(fail.count||0)+1; fail.last=Date.now();
+      if(fail.count>=MAXTRY) fail.lockUntil=Date.now()+LOCKMS;
       persist();
-      if(fail.count >= MAXTRY) render();
-      else err.textContent = '解锁码不对（还剩 ' + (MAXTRY - fail.count) + ' 次）';
+      if(fail.count>=MAXTRY) render(); else err.textContent='解锁码不对（还剩 '+(MAXTRY-fail.count)+' 次）';
     }
-    document.getElementById('unlockBtn').onclick = tryUnlock;
-    input.onkeydown = e => { if(e.key === 'Enter') tryUnlock(); };
-    input.focus();
+    document.getElementById('unlockBtn').onclick=go;
+    inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
+    inp.focus();
   }
-
-  (document.body || document.documentElement).appendChild(root);
-  document.documentElement.style.visibility = 'visible';
+  (document.body||document.documentElement).appendChild(root);
+  document.documentElement.style.visibility='visible';
   render();
 });
 </script>
-
-
 </head>
 <body>
 
@@ -309,6 +197,83 @@ function addLine(){
 }
 function addTwo(){ addLine(); addLine(); }
 function scrollBottom(){ setTimeout(()=>window.scrollTo(0, document.body.scrollHeight), 60); }
+
+
+/* ===== 人物（立绘）管理 ===== */
+let charImgIndex = -1;
+
+function addChar(){
+  const name = prompt('角色名字（例如：林夏）');
+  if(!name) return;
+  if(!story.characters) story.characters = [];
+  if(story.characters.some(c=>c.name === name)){ alert('已经有这个角色了'); return; }
+  story.characters.push({ name: name, img: "" });
+  saveAuto(); render();
+  charImgIndex = story.characters.length - 1;
+  alert('已添加「' + name + '」，现在请选择它的立绘图片');
+  $('fCharImg').click();
+}
+
+function pickCharImg(i){
+  charImgIndex = i;
+  $('fCharImg').click();
+}
+
+function delChar(i){
+  if(!confirm('删除角色「' + story.characters[i].name + '」？')) return;
+  story.characters.splice(i,1);
+  saveAuto(); render();
+}
+
+$('fCharImg').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    if(charImgIndex >= 0 && story.characters[charImgIndex]){
+      story.characters[charImgIndex].img = r.result;
+    }
+    saveAuto(); render();
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+};
+
+function renderChars(){
+  const box = $('charList');
+  if(!box) return;
+  box.innerHTML = '';
+  const chars = story.characters || [];
+  if(!chars.length){
+    box.innerHTML = '<div class="note">还没有角色。点上面的蓝色按钮添加。</div>';
+    return;
+  }
+  chars.forEach((c,i)=>{
+    const row = document.createElement('div');
+    row.className = 'linecard';
+    row.style.marginBottom = '8px';
+    row.innerHTML =
+      '<div class="head"><span class="no">' + c.name + '</span>' +
+      '<span class="who">' + (c.img ? '已上传立绘' : '还没有立绘') + '</span></div>';
+    const ops = document.createElement('div');
+    ops.className = 'row';
+    const b1 = document.createElement('button');
+    b1.textContent = c.img ? '🖼 换立绘' : '🖼 上传立绘';
+    b1.className = 'green';
+    b1.onclick = ()=>pickCharImg(i);
+    const b2 = document.createElement('button');
+    b2.textContent = '🗑 删除角色';
+    b2.onclick = ()=>delChar(i);
+    ops.append(b1, b2);
+    if(c.img){
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = c.img;
+      ops.appendChild(img);
+    }
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
 
 function render(){
   renderChars();
