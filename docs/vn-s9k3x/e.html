@@ -769,5 +769,57 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 
+
+<script>
+/* ===== 每 10 句提醒保存 + 离开页面前提醒 ===== */
+(function(){
+  let count = 0;
+  let dirty = false;
+  let bar = null;
+
+  function ensureBar(){
+    if(bar) return bar;
+    bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:9999;' +
+      'background:#fff3cd;color:#7a5b00;border:1px solid #ffe08a;border-radius:12px;padding:12px 16px;' +
+      'font-size:14px;display:none;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.15)';
+    bar.innerHTML = '<span id="clTipText">该保存了</span>' +
+      '<button id="clTipSave" style="background:#f0a500;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:14px">保存到手机</button>' +
+      '<button id="clTipClose" style="background:none;border:none;color:#7a5b00;font-size:16px">✕</button>';
+    document.body.appendChild(bar);
+    document.getElementById('clTipSave').onclick = function(){
+      try{ saveProject(); }catch(e){}
+      dirty = false; count = 0; bar.style.display = 'none';
+    };
+    document.getElementById('clTipClose').onclick = function(){ bar.style.display = 'none'; };
+    return bar;
+  }
+
+  // 计数：每次加台词
+  document.addEventListener('click', function(e){
+    const t = (e.target && e.target.textContent) || '';
+    if(t.indexOf('加一句台词') >= 0 || t.indexOf('一次加两句') >= 0){
+      dirty = true;
+      count += (t.indexOf('一次加两句') >= 0 ? 2 : 1);
+      if(count >= 10){
+        const b = ensureBar();
+        document.getElementById('clTipText').textContent = '已写 ' + count + ' 句，建议保存到手机防丢';
+        b.style.display = 'flex';
+      }
+    }
+  }, true);
+
+  // 每次改动标记为未保存
+  document.addEventListener('input', function(){ dirty = true; }, true);
+
+  window.addEventListener('beforeunload', function(e){
+    if(!dirty) return;
+    e.preventDefault();
+    e.returnValue = '内容还没保存到手机，确定离开吗？';
+    return e.returnValue;
+  });
+})();
+</script>
+
 </body>
 </html>
