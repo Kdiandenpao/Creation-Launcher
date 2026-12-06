@@ -320,7 +320,50 @@ function render(){
     nameInp.type = "text";
     nameInp.placeholder = "谁在说话？（不填就是旁白）";
     nameInp.value = ln.name || "";
-    nameInp.oninput = ()=>{ ln.name = nameInp.value; who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）"; saveAuto(); };
+    // 选人物（下拉）：选中后自动填名字，导出时自动带立绘
+    const charSel = document.createElement("select");
+    charSel.style.marginTop = "8px";
+    const opt0 = document.createElement("option");
+    opt0.value = "";
+    opt0.textContent = "（旁白 / 不说话）";
+    charSel.appendChild(opt0);
+    (story.characters || []).forEach(c=>{
+      const o = document.createElement("option");
+      o.value = c.name;
+      o.textContent = c.name + (c.img ? "（有立绘）" : "");
+      charSel.appendChild(o);
+    });
+    const optC = document.createElement("option");
+    optC.value = "__custom";
+    optC.textContent = "自定义名字…";
+    charSel.appendChild(optC);
+    charSel.value = (ln.name && (story.characters||[]).some(c=>c.name===ln.name)) ? ln.name : (ln.name ? "__custom" : "");
+    if(charSel.value === "__custom") nameInp.style.display = "";
+    else nameInp.style.display = "none";
+
+    const spritePrev = document.createElement("img");
+    spritePrev.style.cssText = "max-height:90px;margin-top:8px;display:none;border-radius:8px";
+    const updateSprite = ()=>{
+      const c = (story.characters||[]).find(x=>x.name === ln.name);
+      if(c && c.img){ spritePrev.src = c.img; spritePrev.style.display = "block"; }
+      else { spritePrev.style.display = "none"; }
+    };
+    updateSprite();
+
+    charSel.onchange = ()=>{
+      if(charSel.value === "__custom"){
+        nameInp.style.display = "";
+        nameInp.focus();
+      }else{
+        nameInp.style.display = "none";
+        ln.name = charSel.value;
+        nameInp.value = ln.name;
+        who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）";
+        updateSprite();
+        saveAuto();
+      }
+    };
+    nameInp.oninput = ()=>{ ln.name = nameInp.value; who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）"; updateSprite(); saveAuto(); };
 
     // 台词
     const ta = document.createElement("textarea");
@@ -375,7 +418,7 @@ function render(){
       row.appendChild(chip);
     }
 
-    d.append(head, nameInp, ta, endInp, row);
+    d.append(head, charSel, nameInp, spritePrev, ta, endInp, row);
     box.appendChild(d);
   });
 }
@@ -539,7 +582,8 @@ function exportForDev(){
   const out = {
     title: story.title,
     author: story.author,
-    endingName: "结局",
+    endingName: story.endingName || "结局",
+    endingTotal: parseInt(story.endingTotal || 0, 10) || undefined,
     credits: [{role:"作者",name:story.author},{role:"美术",name:story.author},{role:"剧情",name:story.author}],
     assets: (function(){
       const a = {};
