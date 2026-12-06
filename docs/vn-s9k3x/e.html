@@ -418,6 +418,14 @@ function render(){
       row.appendChild(chip);
     }
 
+    // 结局名（可选）：这句读完就进结局
+    const endInp = document.createElement("input");
+    endInp.type = "text";
+    endInp.placeholder = "这句结束时进入结局？（可留空；填结局名）";
+    endInp.value = ln.ending || "";
+    endInp.style.marginTop = "8px";
+    endInp.oninput = ()=>{ ln.ending = endInp.value.trim(); saveAuto(); };
+
     d.append(head, charSel, nameInp, spritePrev, ta, endInp, row);
     box.appendChild(d);
   });
