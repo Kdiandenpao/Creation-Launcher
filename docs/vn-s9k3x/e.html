@@ -133,6 +133,10 @@ document.addEventListener('DOMContentLoaded', function(){
     <div class="tip">作者名字必填（导出时会带上，方便分清楚是谁的作品）</div>
     <input type="text" id="author" placeholder="作者名字（必填，例如：小明 / 1HYGE）" style="margin-bottom:10px">
     <input type="text" id="title" placeholder="作品名字（必填，例如：夏天的最后一天）">
+      <div class="row" style="margin-top:10px;gap:8px">
+        <input type="text" id="endingTotal" placeholder="结局总数（例如 15）" style="flex:1" oninput="story.endingTotal=this.value.trim();saveAuto()">
+        <input type="text" id="endingName" placeholder="默认结局名（可留空）" style="flex:1" oninput="story.endingName=this.value.trim();saveAuto()">
+      </div>
     <div class="note" id="saveState">内容会自动保存在这个手机浏览器里，关掉页面也不会丢</div>
   </div>
 
@@ -208,7 +212,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'cl_simple_story_v1';
 
 function addLine(){
-  story.lines.push({ name:"", text:"", bg:"", cg:"", choicesText:"" });
+  story.lines.push({ name:"", text:"", bg:"", cg:"", choicesText:"", ending:"" });
   saveAuto(); render(); scrollBottom();
 }
 function addTwo(){ addLine(); addLine(); }
@@ -371,7 +375,7 @@ function render(){
       row.appendChild(chip);
     }
 
-    d.append(head, nameInp, ta, row);
+    d.append(head, nameInp, ta, endInp, row);
     box.appendChild(d);
   });
 }
@@ -552,7 +556,8 @@ function exportForDev(){
           cg: "",
           cgshow: l.cg || "",
           bg: l.bg || "",
-          choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=> parseChoiceRow(row))
+          ending: l.ending || "",
+            choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=> parseChoiceRow(row))
         }))
       }]
     }]
