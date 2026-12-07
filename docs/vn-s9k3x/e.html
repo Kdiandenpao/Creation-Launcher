@@ -227,12 +227,22 @@ function addChar(){
   if(!name) return;
   if(!story.characters) story.characters = [];
   if(story.characters.some(c=>c.name === name)){ alert('已经有这个角色了'); return; }
-  story.characters.push({ name: name, img: "" });
+  story.characters.push({ name: name, img: "", exprs: [] });
   saveAuto(); render();
   charImgIndex = story.characters.length - 1;
-  alert('已添加「' + name + '」，现在请选择它的立绘图片');
+  pendExpr = null;
+  alert('已添加「' + name + '」，现在请选择默认立绘');
   $('fCharImg').click();
 }
+function addExpr(i){
+  const c = story.characters[i];
+  const nm = prompt('表情名字（例如：微笑 / 生气 / 哭）');
+  if(!nm) return;
+  charImgIndex = i;
+  pendExpr = nm.trim();
+  $('fCharImg').click();
+}
+
 
 function pickCharImg(i){
   charImgIndex = i;
@@ -249,14 +259,24 @@ $('fCharImg').onchange = e=>{
   const f = e.target.files[0]; if(!f) return;
   const r = new FileReader();
   r.onload = ()=>{
-    if(charImgIndex >= 0 && story.characters[charImgIndex]){
-      story.characters[charImgIndex].img = r.result;
+    const c = story.characters[charImgIndex];
+    if(c){
+      if(pendExpr){
+        if(!c.exprs) c.exprs = [];
+        const ex = c.exprs.find(x=>x.name === pendExpr);
+        if(ex) ex.img = r.result;
+        else c.exprs.push({ name: pendExpr, img: r.result });
+        pendExpr = null;
+      }else{
+        c.img = r.result;
+      }
     }
     saveAuto(); render();
   };
   r.readAsDataURL(f);
-  e.target.value = '';
+  e.target.value = "";
 };
+var pendExpr = null;
 
 function renderChars(){
   const box = $('charList');
@@ -271,19 +291,25 @@ function renderChars(){
     const row = document.createElement('div');
     row.className = 'linecard';
     row.style.marginBottom = '8px';
+    const exCount = (c.exprs||[]).length;
     row.innerHTML =
       '<div class="head"><span class="no">' + c.name + '</span>' +
-      '<span class="who">' + (c.img ? '已上传立绘' : '还没有立绘') + '</span></div>';
+      '<span class="who">' + (c.img ? '默认立绘✓' : '无默认立绘') +
+      (exCount ? '　表情 ' + exCount + ' 个' : '') + '</span></div>';
     const ops = document.createElement('div');
     ops.className = 'row';
     const b1 = document.createElement('button');
-    b1.textContent = c.img ? '🖼 换立绘' : '🖼 上传立绘';
+    b1.textContent = c.img ? '🖼 换默认立绘' : '🖼 上传默认立绘';
     b1.className = 'green';
-    b1.onclick = ()=>pickCharImg(i);
+    b1.onclick = ()=>{ charImgIndex = i; pendExpr = null; $('fCharImg').click(); };
+    const bEx = document.createElement('button');
+    bEx.textContent = '➕ 加表情立绘';
+    bEx.className = 'orange';
+    bEx.onclick = ()=>addExpr(i);
     const b2 = document.createElement('button');
     b2.textContent = '🗑 删除角色';
     b2.onclick = ()=>delChar(i);
-    ops.append(b1, b2);
+    ops.append(b1, bEx, b2);
     if(c.img){
       const img = document.createElement('img');
       img.className = 'thumb';
@@ -291,9 +317,31 @@ function renderChars(){
       ops.appendChild(img);
     }
     row.appendChild(ops);
+
+    if(exCount){
+      const exRow = document.createElement('div');
+      exRow.className = 'row';
+      exRow.style.flexWrap = 'wrap';
+      (c.exprs||[]).forEach((ex,k)=>{
+        const chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:16px;padding:4px 10px;font-size:12px';
+        chip.appendChild(document.createTextNode(ex.name));
+        const thumb = document.createElement('img');
+        thumb.src = ex.img; thumb.style.cssText = 'height:28px;border-radius:6px';
+        chip.appendChild(thumb);
+        const del = document.createElement('span');
+        del.textContent = '✕';
+        del.style.cssText = 'cursor:pointer;color:#c33;font-weight:700';
+        del.onclick = ()=>{ c.exprs.splice(k,1); saveAuto(); render(); };
+        chip.appendChild(del);
+        exRow.appendChild(chip);
+      });
+      row.appendChild(exRow);
+    }
     box.appendChild(row);
   });
 }
+
 
 function render(){
   renderChars();
@@ -341,13 +389,40 @@ function render(){
     if(charSel.value === "__custom") nameInp.style.display = "";
     else nameInp.style.display = "none";
 
+    // 表情下拉（该角色有多张立绘时）
+    const exprSel = document.createElement("select");
+    exprSel.style.marginTop = "8px";
+    const refreshExpr = ()=>{
+      exprSel.innerHTML = "";
+      const c = (story.characters||[]).find(x=>x.name === ln.name);
+      const opts = [{ name: "默认" }].concat(((c && c.exprs) || []));
+      opts.forEach(o=>{
+        const op = document.createElement("option");
+        op.value = (o.name === "默认") ? "" : o.name;
+        op.textContent = (o.name === "默认") ? "默认" : o.name;
+        exprSel.appendChild(op);
+      });
+      exprSel.value = ln.expr || "";
+      exprSel.style.display = (c && (c.exprs||[]).length) ? "" : "none";
+    };
+
     const spritePrev = document.createElement("img");
     spritePrev.style.cssText = "max-height:90px;margin-top:8px;display:none;border-radius:8px";
     const updateSprite = ()=>{
       const c = (story.characters||[]).find(x=>x.name === ln.name);
-      if(c && c.img){ spritePrev.src = c.img; spritePrev.style.display = "block"; }
+      let src = "";
+      if(c){
+        if(ln.expr){
+          const ex = (c.exprs||[]).find(x=>x.name === ln.expr);
+          src = ex ? ex.img : (c.img || "");
+        }else{
+          src = c.img || "";
+        }
+      }
+      if(src){ spritePrev.src = src; spritePrev.style.display = "block"; }
       else { spritePrev.style.display = "none"; }
     };
+    refreshExpr();
     updateSprite();
 
     charSel.onchange = ()=>{
@@ -359,6 +434,7 @@ function render(){
         ln.name = charSel.value;
         nameInp.value = ln.name;
         who.textContent = ln.name ? ("说话的人：" + ln.name) : "（旁白）";
+        refreshExpr();
         updateSprite();
         saveAuto();
       }
@@ -426,7 +502,7 @@ function render(){
     endInp.style.marginTop = "8px";
     endInp.oninput = ()=>{ ln.ending = endInp.value.trim(); saveAuto(); };
 
-    d.append(head, charSel, nameInp, spritePrev, ta, endInp, row);
+    d.append(head, charSel, exprSel, nameInp, spritePrev, ta, endInp, row);
     box.appendChild(d);
   });
 }
@@ -622,7 +698,12 @@ function exportForDev(){
     credits: [{role:"作者",name:story.author},{role:"美术",name:story.author},{role:"剧情",name:story.author}],
     assets: (function(){
       const a = {};
-      (story.characters||[]).forEach(c=>{ if(c.img) a['spr_'+c.name] = c.img; });
+      (story.characters||[]).forEach(c=>{
+        if(c.img) a['spr_'+c.name] = c.img;
+        (c.exprs||[]).forEach(ex=>{
+          if(ex.img) a['spr_'+c.name+'_'+ex.name] = ex.img;
+        });
+      });
       return a;
     })(),
     chapters: [{
@@ -631,7 +712,15 @@ function exportForDev(){
         bg: "",
         lines: story.lines.map(l=>({
           name: l.name, text: l.text,
-          sprite: ((story.characters||[]).find(c=>c.name===l.name) ? ('spr_'+l.name) : ""),
+          sprite: (function(){
+            const c = (story.characters||[]).find(x=>x.name===l.name);
+            if(!c) return "";
+            if(l.expr){
+              const ex = (c.exprs||[]).find(x=>x.name===l.expr);
+              if(ex) return 'spr_'+l.name+'_'+l.expr;
+            }
+            return c.img ? ('spr_'+l.name) : "";
+          })(),
           cg: "",
           cgshow: l.cg || "",
           bg: l.bg || "",
