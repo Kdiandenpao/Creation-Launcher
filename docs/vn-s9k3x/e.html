@@ -139,6 +139,14 @@ document.addEventListener('DOMContentLoaded', function(){
       </div>
 
       <div style="margin-top:14px">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px">代币消耗</div>
+        <div class="tip">玩家用兑换码获得代币，这里设置解锁一章需要多少代币（0 = 不开放购买）。</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <input type="text" id="chapterPrice" placeholder="解锁一章需要代币，例如 30" style="flex:1" oninput="story.shop=story.shop||{};story.shop.chapterPrice=this.value.trim();saveAuto()">
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
         <div style="font-weight:700;font-size:14px;margin-bottom:6px">结局列表</div>
         <div class="tip">先在这里建好结局名字（如：好结局 / 坏结局），写台词时下拉选择，不会写错字。</div>
         <div class="row" style="margin-top:8px;gap:8px">
@@ -584,7 +592,15 @@ function render(){
     };
     endCustom.oninput = ()=>{ ln.ending = endCustom.value.trim(); saveAuto(); };
 
-    d.append(head, charSel, exprSel, nameInp, spritePrev, ta, endSel, endCustom, row);
+    // 到此需花代币解锁后续（0 = 不限制）
+    const payInp = document.createElement("input");
+    payInp.type = "text";
+    payInp.placeholder = "到此需花多少代币解锁后续？（留空或 0 = 不限制）";
+    payInp.value = ln.paywall || "";
+    payInp.style.marginTop = "8px";
+    payInp.oninput = ()=>{ ln.paywall = parseInt(payInp.value, 10) || 0; saveAuto(); };
+
+    d.append(head, charSel, exprSel, nameInp, spritePrev, ta, endSel, endCustom, payInp, row);
     box.appendChild(d);
   });
 }
@@ -776,6 +792,7 @@ function exportForDev(){
     title: story.title,
     author: story.author,
     endingName: story.endingName || "结局",
+    shop: { chapterPrice: parseInt(story.shop && story.shop.chapterPrice || 0, 10) || 0 },
     endingTotal: parseInt(story.endingTotal || 0, 10) || undefined,
     credits: [{role:"作者",name:story.author},{role:"美术",name:story.author},{role:"剧情",name:story.author}],
     assets: (function(){
@@ -807,6 +824,7 @@ function exportForDev(){
           cgshow: l.cg || "",
           bg: l.bg || "",
           ending: l.ending || "",
+          paywall: parseInt(l.paywall || 0, 10) || 0,
             choices: (l.choicesText||"").split("\n").filter(x=>x.trim()).map(row=> parseChoiceRow(row))
         }))
       }]
