@@ -134,8 +134,18 @@ document.addEventListener('DOMContentLoaded', function(){
     <input type="text" id="author" placeholder="作者名字（必填，例如：小明 / 1HYGE）" style="margin-bottom:10px">
     <input type="text" id="title" placeholder="作品名字（必填，例如：夏天的最后一天）">
       <div class="row" style="margin-top:10px;gap:8px">
-        <input type="text" id="endingTotal" placeholder="结局总数（例如 15）" style="flex:1" oninput="story.endingTotal=this.value.trim();saveAuto()">
+        <input type="text" id="endingTotal" placeholder="结局总数（可留空）" style="flex:1" oninput="story.endingTotal=this.value.trim();saveAuto()">
         <input type="text" id="endingName" placeholder="默认结局名（可留空）" style="flex:1" oninput="story.endingName=this.value.trim();saveAuto()">
+      </div>
+
+      <div style="margin-top:14px">
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px">结局列表</div>
+        <div class="tip">先在这里建好结局名字（如：好结局 / 坏结局），写台词时下拉选择，不会写错字。</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <input type="text" id="newEnding" placeholder="新结局名字，例如：雨停之后" style="flex:1">
+          <button onclick="addEnding()" style="width:auto;padding:0 18px">添加</button>
+        </div>
+        <div id="endingList" class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"></div>
       </div>
     <div class="note" id="saveState">内容会自动保存在这个手机浏览器里，关掉页面也不会丢</div>
   </div>
@@ -277,6 +287,45 @@ $('fCharImg').onchange = e=>{
   e.target.value = "";
 };
 var pendExpr = null;
+
+
+function addEnding(){
+  const inp = $('newEnding');
+  const name = (inp.value || '').trim();
+  if(!name) return;
+  if(!story.endings) story.endings = [];
+  if(story.endings.indexOf(name) >= 0){ alert('已经有这个结局了'); return; }
+  story.endings.push(name);
+  inp.value = '';
+  saveAuto(); renderEndings(); render();
+}
+function removeEnding(name){
+  if(!confirm('删除结局「' + name + '」？用到它的台词会变成不触发结局')) return;
+  story.endings = (story.endings||[]).filter(x=>x !== name);
+  (story.lines||[]).forEach(l=>{ if(l.ending === name) l.ending = ''; });
+  saveAuto(); renderEndings(); render();
+}
+function renderEndings(){
+  const box = $('endingList');
+  if(!box) return;
+  box.innerHTML = '';
+  const list = story.endings || [];
+  if(!list.length){
+    box.innerHTML = '<span class="tip">还没有结局，先添加一个</span>';
+    return;
+  }
+  list.forEach((name,k)=>{
+    const chip = document.createElement('span');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#eef3ff;border:1px solid #cfdcf7;border-radius:16px;padding:6px 12px;font-size:13px';
+    chip.appendChild(document.createTextNode(name));
+    const del = document.createElement('span');
+    del.textContent = '✕';
+    del.style.cssText = 'cursor:pointer;color:#c33;font-weight:700';
+    del.onclick = ()=>removeEnding(name);
+    chip.appendChild(del);
+    box.appendChild(chip);
+  });
+}
 
 function renderChars(){
   const box = $('charList');
@@ -494,15 +543,48 @@ function render(){
       row.appendChild(chip);
     }
 
-    // 结局名（可选）：这句读完就进结局
-    const endInp = document.createElement("input");
-    endInp.type = "text";
-    endInp.placeholder = "这句结束时进入结局？（可留空；填结局名）";
-    endInp.value = ln.ending || "";
-    endInp.style.marginTop = "8px";
-    endInp.oninput = ()=>{ ln.ending = endInp.value.trim(); saveAuto(); };
+    // 结局（下拉选择）：这句读完就进结局
+    const endSel = document.createElement("select");
+    endSel.style.marginTop = "8px";
+    const endCustom = document.createElement("input");
+    endCustom.type = "text";
+    endCustom.placeholder = "自定义结局名";
+    endCustom.style.marginTop = "6px";
+    endCustom.style.display = "none";
+    endCustom.value = ln.ending || "";
 
-    d.append(head, charSel, exprSel, nameInp, spritePrev, ta, endInp, row);
+    const refreshEndings = ()=>{
+      endSel.innerHTML = "";
+      const opts = [{ v: "", t: "不触发结局" }];
+      (story.endings || []).forEach(e=>{ opts.push({ v: e, t: "结局：" + e }); });
+      opts.push({ v: "__custom", t: "自定义结局名…" });
+      opts.forEach(o=>{
+        const op = document.createElement("option");
+        op.value = o.v; op.textContent = o.t;
+        endSel.appendChild(op);
+      });
+      if(!ln.ending) endSel.value = "";
+      else if((story.endings||[]).indexOf(ln.ending) >= 0) endSel.value = ln.ending;
+      else endSel.value = "__custom";
+      endCustom.style.display = (endSel.value === "__custom") ? "" : "none";
+      if(endSel.value === "__custom") endCustom.value = ln.ending || "";
+    };
+    refreshEndings();
+
+    endSel.onchange = ()=>{
+      if(endSel.value === "__custom"){
+        endCustom.style.display = "";
+        ln.ending = endCustom.value.trim();
+        endCustom.focus();
+      }else{
+        endCustom.style.display = "none";
+        ln.ending = endSel.value;
+      }
+      saveAuto();
+    };
+    endCustom.oninput = ()=>{ ln.ending = endCustom.value.trim(); saveAuto(); };
+
+    d.append(head, charSel, exprSel, nameInp, spritePrev, ta, endSel, endCustom, row);
     box.appendChild(d);
   });
 }
