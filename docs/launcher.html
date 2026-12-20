@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CL 创造启动器 · Minecraft Java 启动器</title>
+<meta name="description" content="CL 创造启动器——一款为 Minecraft Java 版打造的启动器：一键启动、一键开服、清理加速、下载体验。">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;color:#0f1b3d;font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif;background:#eef2fa;line-height:1.7}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:980px;margin:0 auto;padding:0 22px}
+  .sky{position:absolute;inset:0;z-index:-1;background:
+    radial-gradient(55% 45% at 18% 10%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%),
+    linear-gradient(180deg,#e3ecff 0%,#edf2ff 45%,#f5f0ff 100%)}
+  header{position:sticky;top:0;z-index:10;backdrop-filter:blur(12px);background:rgba(238,244,255,.72);border-bottom:1px solid rgba(30,50,110,.1)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.08em}
+  .brand i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#4b7fe8,#7f72ee);color:#fff;font-style:normal;font-size:13px}
+  nav a{font-size:14px;color:#33406a;margin-left:20px}
+  nav a:hover{color:#4b7fe8}
+  .hero{padding:72px 0 30px;text-align:center}
+  .kicker{font-size:12px;letter-spacing:.32em;color:#7c8cb8;margin-bottom:12px}
+  h1{font-size:clamp(40px,8vw,76px);margin:0 0 8px;letter-spacing:.04em;line-height:1.05;
+    background:linear-gradient(180deg,#16255f,#3d5bd5 75%,#7d75ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .en{font-size:15px;letter-spacing:.42em;color:#4a5a95;margin-bottom:18px}
+  .lead{max-width:600px;margin:0 auto 26px;color:#4f5f86;font-size:16px}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:14px;font-weight:700;font-size:15px;border:1px solid transparent;transition:.18s}
+  .btn.primary{background:linear-gradient(135deg,#4f7fe8,#7f72ee);color:#fff;box-shadow:0 12px 28px rgba(84,104,230,.28)}
+  .btn.primary:hover{transform:translateY(-2px)}
+  .btn.ghost{background:rgba(255,255,255,.66);border-color:rgba(60,90,190,.22);color:#2e3f7e}
+  .hint{margin-top:14px;font-size:12.5px;color:#7c88a6}
+  .features{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:40px 0 10px}
+  .feature{padding:20px;border-radius:18px;background:rgba(255,255,255,.7);border:1px solid rgba(30,50,110,.1);backdrop-filter:blur(10px)}
+  .feature b{display:block;font-size:16px;margin-bottom:4px}
+  .feature span{font-size:13px;color:#5b6888}
+  .panel{margin-top:22px;padding:24px;border-radius:20px;background:rgba(255,255,255,.62);border:1px solid rgba(30,50,110,.1);backdrop-filter:blur(10px)}
+  .panel h2{font-size:20px;margin:0 0 10px}
+  .panel p{margin:0 0 10px;color:#4d5c81;font-size:14px}
+  .note{margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(255,243,224,.8);border:1px solid rgba(220,150,60,.25);color:#8a5a14;font-size:13px}
+  footer{margin-top:38px;padding:24px 0 34px;border-top:1px solid rgba(30,50,110,.1);color:#7b88a6;font-size:12.5px}
+  .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+  @media(max-width:760px){.features{grid-template-columns:repeat(2,1fr)}nav a{margin-left:12px}}
+  @media(max-width:480px){.features{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="sky"></div>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="./"><i>CL</i> CL 创造启动器</a>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#download">下载</a>
+      <a href="./">回家首页</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div class="kicker">MINECRAFT JAVA LAUNCHER</div>
+    <h1>CL 创造启动器</h1>
+    <div class="en">CREATION LAUNCHER</div>
+    <p class="lead">一款为 Minecraft Java 版打造的启动器——把启动、开服、清理加速和下载体验，收进一个干净的小工具里。</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/Kdiandenpao/Creation-Launcher/raw/main/releases/CL-Launcher-Beta2.0.5.zip" target="_blank" rel="noopener">下载 Beta 2.0.5（ZIP）</a>
+      <a class="btn ghost" href="https://github.com/Kdiandenpao/Creation-Launcher" target="_blank" rel="noopener">GitHub 仓库</a>
+    </div>
+    <div class="hint">Windows · 57.4 MB · Beta 2.0.5</div>
+  </section>
+
+  <section id="features">
+    <div class="features">
+      <div class="feature"><b>一键启动</b><span>选好 Java 与版本，点一下直接进游戏。</span></div>
+      <div class="feature"><b>一键开服</b><span>本地服务器开起来更快，少折腾配置。</span></div>
+      <div class="feature"><b>清理加速</b><span>清理无用的缓存和日志，给游戏腾空间。</span></div>
+      <div class="feature"><b>下载体验</b><span>游戏版本、资源下载集中在启动器里完成。</span></div>
+    </div>
+  </section>
+
+  <section id="download" class="panel">
+    <h2>下载 CL 启动器</h2>
+    <p>当前为公开测试版本，下载后解压运行即可；遇到问题可以去 GitHub 仓库反馈。</p>
+    <p><a class="btn primary" href="https://github.com/Kdiandenpao/Creation-Launcher/raw/main/releases/CL-Launcher-Beta2.0.5.zip" target="_blank" rel="noopener">下载 CL-Launcher-Beta2.0.5.zip</a></p>
+    <div class="note">下载链接目前指向 GitHub；如果国内访问较慢或打不开，可以稍后再试或科学上网（不强制）。</div>
+  </section>
+
+  <footer>
+    <div class="foot">
+      <span>© 2026 CL · Creation Launcher</span>
+      <span>gohome-1hyge.rs-saler.top</span>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
